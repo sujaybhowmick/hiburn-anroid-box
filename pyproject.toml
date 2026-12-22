@@ -1,13 +1,32 @@
 [project]
 name = "hiburn"
 version = "0.1.0"
+description = "Deploy automation tool for HiSilicon IP camera modules (U-Boot, TFTP, YMODEM)"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "OpenHisiIpCam team" }]
+keywords = ["hisilicon", "u-boot", "firmware", "tftp", "ymodem", "ip-camera"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development :: Embedded Systems",
+]
 requires-python = ">=3.14"
 dependencies = [
     "pyserial>=3.5",
     "standard-telnetlib>=3.13.0",
     "tftpy>=0.8.7",
 ]
+
+[project.urls]
+Homepage = "https://github.com/OpenHisiIpCam/hiburn"
+Upstream = "https://github.com/OpenHisiIpCam/hiburn"
+Issues = "https://github.com/OpenHisiIpCam/hiburn/issues"
 
 [project.scripts]
 hiburn = "hiburn_app:main"
@@ -21,6 +40,9 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 only-include = ["hiburn", "hiburn_app.py"]
+
+[tool.hatch.build.targets.sdist]
+only-include = ["hiburn", "hiburn_app.py", "tests", "README.md", "LICENSE", "pyproject.toml"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

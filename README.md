@@ -1,5 +1,5 @@
 <p align="center">
- <img src="images/hiburn200.png" alt="hiburn">
+ <img src="https://raw.githubusercontent.com/OpenHisiIpCam/hiburn/master/images/hiburn200.png" alt="hiburn">
 </p>
 
 <h3 align="center">HiBurn</h3>
