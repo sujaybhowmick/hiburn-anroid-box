@@ -80,3 +80,15 @@ def test_dev_group_declared():
     dev = _dep_names(pyproject["dependency-groups"]["dev"])
     assert {"pytest", "pyyaml", "twine"} <= dev
     assert not dev & _dep_names(pyproject["project"]["dependencies"])
+
+
+# --- User Story 3: installable as a named command ---------------------------------
+
+def test_metadata_entry_point():
+    """FR-006: the `hiburn` console script points at the existing main()."""
+    assert _project().get("scripts", {}).get("hiburn") == "hiburn_app:main"
+
+
+def test_entry_point_help():
+    """FR-006/Story 3: the installed `hiburn` command lists every action."""
+    _assert_help_lists_actions([str(Path(sys.executable).parent / "hiburn"), "--help"])
