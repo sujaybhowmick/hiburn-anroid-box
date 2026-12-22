@@ -13,6 +13,8 @@
 - [About](#about)
 - [Installation](#installation)
 - [Usage](#usage)
+- [Development](#development)
+- [Releasing](#releasing)
 
 ## :eyeglasses: About
 To deploy custom firmware (Kernel & RootFS images) onto a HiSilicon camera you usually need to do a number of actions: reset the camera's power, "catch" U-Boot console, configure network, launch TFTP server etc. It becomes especially irritating when you do it over and over again.
@@ -20,16 +22,35 @@ The tool is intended to automate this routine. All you need is to launch **hibur
 
 ## :cd: Installation <a name="installation"></a>
 
-The tool is written on python3 and needs (obviously) python3 as well, as a few packages from PyPI.
+HiBurn needs Python 3.14+ and is managed with [uv](https://docs.astral.sh/uv/getting-started/installation/).
+uv downloads a matching Python automatically if you don't have one, and nothing needs `sudo`.
 
-Assuming you are on some deb base GNU/Linux (like Debian or Ubuntu), you can satisfy deps following way:
-```console 
-foo@bar:~$ sudo apt-get install python3 python3-serial python3-pip
-foo@bar:~$ sudo pip3 install tftpy
+**From PyPI** (no checkout needed):
+```console
+foo@bar:~$ uv tool install hiburn      # installs the `hiburn` command
+foo@bar:~$ uvx hiburn --help           # or run it once without installing
 ```
+`pipx install hiburn` or `pip install hiburn` work too.
+
+**From source:**
+```console
+foo@bar:~$ git clone https://github.com/OpenHisiIpCam/hiburn.git && cd hiburn
+foo@bar:~/hiburn$ uv sync              # or: make install (fails if uv.lock is out of date)
+foo@bar:~/hiburn$ uv run hiburn --help # ./hiburn_app.py works too, via `uv run ./hiburn_app.py`
+```
+Dependencies (pyserial, tftpy, and `standard-telnetlib` for serial-over-telnet on Python 3.13+)
+are pinned in `uv.lock`, so every install gets the same versions.
+For a runtime-only environment without the test tools, use `uv sync --no-dev`.
+
+**Running as root (TFTP on port 69):** U-Boot talks to the default TFTP port, which needs root.
+Call the environment's binary directly, so root doesn't need uv:
+```console
+foo@bar:~/hiburn$ sudo .venv/bin/hiburn --serial /dev/ttyCAM1:115200 boot --uimage uImage --rootfs rootfs.squashfs
+```
+
 ## :hammer: Usage <a name="usage"></a>
 
-The actual description of capabilities and options you may get via `./hiburn_app.py --help`:
+The actual description of capabilities and options you may get via `hiburn --help` (or `./hiburn_app.py --help`):
 
 ```console
 foo@bar:~/hiburn$ ./hiburn_app.py --help
@@ -78,3 +99,38 @@ foo@bar:~/hiburn$ ./hiburn_app.py --serial /dev/ttyCAM1:115200 --net-device_ip 1
 - Existing commands write into your device's RAM only; its flash stays pristine. So the device won't turn into a brick if something goes wrong - just reset it.
 
 *The tool is written on Python and it should be easy to check sources and fix/modify it for your needs :smirk:*
+
+## :wrench: Development <a name="development"></a>
+
+Routine tasks are `make` targets that wrap uv. Run `make` to list them:
+
+| Target | What it does |
+|--------|--------------|
+| `make install` | Create/update `.venv/` from `uv.lock` (fails if the lock is stale) |
+| `make test` | Run the full test suite (`make run-tests` is an alias) |
+| `make build` | Build the sdist and wheel into a clean `dist/` |
+| `make check-dist` | `twine check --strict`, then run `hiburn --help` from the built wheel in a clean env |
+| `make publish-test` | Upload to TestPyPI (needs `TEST_PYPI_TOKEN`) |
+| `make publish` | Prints how to release. Real PyPI uploads happen only from CI |
+| `make check-tag TAG=vX.Y.Z` | Check a release tag matches the package version |
+| `make clean` | Remove build outputs and caches |
+
+Tests are hardware-independent and run in CI on every pull request. The project follows a
+test-first workflow: write a failing test, then make it pass.
+
+## :rocket: Releasing <a name="releasing"></a>
+
+The version lives only in `pyproject.toml`.
+
+1. Bump it: `uv version --bump patch` (or `minor`/`major`), run `uv lock`, and commit.
+2. Optional dry run: `export TEST_PYPI_TOKEN=…` then `make publish-test`, and check
+   `uvx --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ hiburn --help`.
+3. Tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`. The *Release* workflow checks that
+   the tag matches the version, runs the tests and `check-dist`, and publishes to PyPI through
+   trusted publishing. No API token is stored anywhere.
+
+Never commit PyPI tokens or a `.pypirc`.
+
+**PyPI name:** the `hiburn` name is used by agreement with the upstream
+[OpenHisiIpCam/hiburn](https://github.com/OpenHisiIpCam/hiburn) maintainers.
+Agreement: *TODO: link the upstream issue/PR before the first PyPI release.*
