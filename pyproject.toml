@@ -1,0 +1,13 @@
+[project]
+name = "hiburn"
+version = "0.1.0"
+requires-python = ">=3.14"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest>=9.2.0", "pyyaml>=6.0", "twine>=6.0"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+filterwarnings = ["ignore:telnetlib was removed:DeprecationWarning"]
