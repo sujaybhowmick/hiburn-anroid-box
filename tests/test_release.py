@@ -142,3 +142,49 @@ def test_ci_workflow_runs_make_test():
     """FR-011: CI runs the suite through the same make target as developers."""
     jobs = _wf("main.yml")["jobs"]
     assert any("make test" in step.get("run", "") for job in jobs.values() for step in job["steps"])
+
+
+# --- User Story 5: install HiBurn from PyPI ----------------------------------------
+
+def test_metadata_for_pypi():
+    """FR-013/FR-013a/FR-014: PyPI metadata is complete and credits upstream."""
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    assert project["name"] == "hiburn"
+    assert project["readme"] == "README.md"
+    assert project["license"] == "MIT" and "LICENSE" in project["license-files"]
+    assert project.get("description")
+    assert project.get("keywords") and project.get("classifiers")
+    assert any("OpenHisiIpCam" in author.get("name", "") for author in project["authors"])
+    assert "github.com/OpenHisiIpCam/hiburn" in project["urls"]["Upstream"]
+
+
+@needs_uv
+def test_sdist_contains_only_project_files(tmp_path):
+    """FR-014: no repo tooling (.specify/, .claude/, specs/, .idea/) leaks to PyPI."""
+    import tarfile
+    subprocess.run(["uv", "build", "--sdist", "-o", str(tmp_path)],
+                   cwd=ROOT, check=True, capture_output=True)
+    names = tarfile.open(next(tmp_path.glob("*.tar.gz"))).getnames()
+    top = {name.split("/", 2)[1] for name in names if name.count("/") >= 1}
+    allowed = {"hiburn", "hiburn_app.py", "tests", "README.md", "LICENSE", "pyproject.toml",
+               "PKG-INFO", ".gitignore"}
+    assert top <= allowed, top - allowed
+
+
+def test_release_workflow_trusted_publishing_on_tags():
+    """FR-018/FR-016: tag-triggered release via trusted publishing, no secrets."""
+    workflow = _wf("release.yml")
+    text = (ROOT / ".github" / "workflows" / "release.yml").read_text()
+    assert workflow["on"]["push"]["tags"] == ["v*"]
+    publish = next(job for job in workflow["jobs"].values() if job.get("environment") == "pypi")
+    assert publish["permissions"]["id-token"] == "write"
+    assert "build" in str(publish["needs"])
+    runs = " ".join(step.get("run", "") for step in workflow["jobs"]["build"]["steps"])
+    assert runs.index("check-tag") < runs.index("make test") < runs.index("check-dist")
+    assert "uv publish" in text and "secrets." not in text
+    assert "sujaybhowmick" not in text and "OpenHisiIpCam" not in text
+
+
+def test_no_committed_credentials():
+    """SC-009: no PyPI credentials file in the repo."""
+    assert not (ROOT / ".pypirc").exists()
