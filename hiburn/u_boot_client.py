@@ -108,7 +108,7 @@ class UBootClient:
     def setenv(self, **kwargs):
         for k, v in kwargs.items():
             sv = str(v)
-            sv = sv.replace(";", "\;")
+            sv = sv.replace(";", "\\;")
             self.write_command("setenv {} {}".format(k, sv))
             self.read_response()
 

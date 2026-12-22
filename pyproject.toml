@@ -2,7 +2,11 @@
 name = "hiburn"
 version = "0.1.0"
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "pyserial>=3.5",
+    "standard-telnetlib>=3.13.0",
+    "tftpy>=0.8.7",
+]
 
 [dependency-groups]
 dev = ["pytest>=9.2.0", "pyyaml>=6.0", "twine>=6.0"]
