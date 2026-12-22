@@ -70,3 +70,13 @@ def test_sources_compile_without_syntax_warnings():
 def test_env_dir_ignored():
     """FR-010: the local environment is never committed."""
     assert subprocess.run(["git", "check-ignore", "-q", ".venv"], cwd=ROOT).returncode == 0
+
+
+# --- User Story 2: tests through project tooling ---------------------------------
+
+def test_dev_group_declared():
+    """FR-002: dev-only tools are separate from runtime dependencies."""
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    dev = _dep_names(pyproject["dependency-groups"]["dev"])
+    assert {"pytest", "pyyaml", "twine"} <= dev
+    assert not dev & _dep_names(pyproject["project"]["dependencies"])
