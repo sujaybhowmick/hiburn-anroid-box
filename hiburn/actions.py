@@ -3,21 +3,26 @@ import ipaddress
 import os
 from . import utils
 from . import ymodem
+from .devices import DEFAULT_DEVICE, DEVICES, check_writes
+from .utils import HiburnError
 
 
 # -------------------------------------------------------------------------------------------------
 class Action:
-    @classmethod
-    def _run(cls, client, config, args):
-        return cls(client, config).run(args)
+    writes_memory = False  # whether it writes to device's RAM
 
-    def __init__(self, client, config):
+    def __init__(self, client, config, device=DEFAULT_DEVICE):
         self.client = client
         self.config = config
+        self.device = device
 
     @classmethod
     def add_arguments(cls, parser):
         pass
+
+    def check(self, args):
+        """ Raise HiburnError if the action must be refused. Called before connecting to the device
+        """
 
     def run(self, args):
         raise NotImplementedError()
@@ -61,7 +66,7 @@ def add_actions(parser, *actions):
             help=action.__doc__.strip() if action.__doc__ else None
         )
         action.add_arguments(action_parser)
-        action_parser.set_defaults(action=action._run)
+        action_parser.set_defaults(action=action)
 
 
 # -------------------------------------------------------------------------------------------------
@@ -106,12 +111,18 @@ class download(Action):
 class upload(Action):
     """ Upload data to device's RAM via TFTP
     """
+    writes_memory = True
+
     @classmethod
     def add_arguments(cls, parser):
         parser.add_argument("--src", type=str, required=True, help="File to be uploaded")
         parser.add_argument("--addr", type=utils.hsize2int, required=True, help="Destination address in device's memory")
 
+    def check(self, args):
+        check_writes(self.device, [(args.src, args.addr, os.path.getsize(args.src))])
+
     def run(self, args):
+        self.check(args)
         self.configure_network()
         self.upload_files((args.src, args.addr))
 
@@ -120,6 +131,8 @@ class upload(Action):
 class boot(Action):
     """ Upload Kernel and RootFS images into device's RAM and boot it
     """
+    writes_memory = True
+
     @classmethod
     def add_arguments(cls, parser):
         parser.add_argument("--uimage", type=str, required=True, help="Kernel UImage file")
@@ -162,7 +175,9 @@ class boot(Action):
             ntp0_ip=""
         )
 
-    def run(self, args):
+    def get_layout(self, args):
+        """ Return (uimage_addr, rootfs_addr, rootfs_size)
+        """
         uimage_size = os.path.getsize(args.uimage)
         rootfs_size = os.path.getsize(args.rootfs) if args.initrd_size is None else args.initrd_size
 
@@ -174,6 +189,20 @@ class boot(Action):
         else:
             uimage_addr = utils.align_address_up(alignment, args.upload_addr)  # to ensure alignment
             rootfs_addr = utils.align_address_up(alignment, uimage_addr + uimage_size)
+
+        return uimage_addr, rootfs_addr, rootfs_size
+
+    def check(self, args):
+        uimage_addr, rootfs_addr, rootfs_size = self.get_layout(args)
+        check_writes(self.device, [
+            (args.uimage, uimage_addr, os.path.getsize(args.uimage)),
+            # the whole file is uploaded even if --initrd-size is smaller
+            (args.rootfs, rootfs_addr, max(rootfs_size, os.path.getsize(args.rootfs))),
+        ])
+
+    def run(self, args):
+        self.check(args)
+        uimage_addr, rootfs_addr, rootfs_size = self.get_layout(args)
 
         logging.info("Kernel uImage upload addr {:#x}; RootFS image upload addr {:#x}".format(
             uimage_addr, rootfs_addr
@@ -190,7 +219,9 @@ class boot(Action):
         bootargs += "console={} ".format(self.config["linux_console"])
         bootargs += "ip=" + self.get_bootargs_ip(args) + " "
 
-        bootargs += "mtdparts=hi_sfc:512k(boot) "
+        mtdparts = DEVICES[self.device]["mtdparts"]
+        if mtdparts is not None:
+            bootargs += "mtdparts={} ".format(mtdparts)
         bootargs += "root=/dev/ram0 ro initrd={:#x},{}".format(rootfs_addr, rootfs_size)
 
         logging.info("Load kernel with bootargs: {}".format(bootargs))
@@ -221,6 +252,10 @@ class download_sf(Action):
         parser.add_argument("--dst", type=str, default="./dump.bin", help="Destination file")
         parser.add_argument("--addr", type=utils.hsize2int, help="Devices's RAM address read data from flash into")
 
+    def check(self, args):
+        if not DEVICES[self.device]["has_spi_flash"]:
+            raise HiburnError("download_sf reads SPI flash, but {} has eMMC instead.".format(self.device))
+
     def run(self, args):
         DEFAULT_MEM_ADDR = self.config["mem"]["start_addr"] + (1 << 20)  # 1Mb
 
@@ -245,6 +280,10 @@ class upload_y(Action):
         pass
         # parser.add_argument("--src", type=str, required=True, help="File to be uploaded")
         # parser.add_argument("--addr", type=utils.hsize2int, required=True, help="Destination address in device's memory")
+
+    def check(self, args):
+        if self.device != DEFAULT_DEVICE:
+            raise HiburnError("upload_y is unfinished and not supported on {}.".format(self.device))
 
     def run(self, args):
         self.client.loady(b"bla bla bla!")
