@@ -126,6 +126,18 @@ HiBurn gaps found this way, now fixed with tests:
 - If the TFTP server couldn't start, HiBurn printed a thread traceback and still sent `tftp` to the box.
 - With `--no-fetch` while Android was running, the error wrongly suggested `--prompt`.
 
+**H3 repeated with the code of commit `2f1b5c8`: passed, 5 of 5 (SC-003, T059).** The user reported that
+the 10 MB upload and download returned `identical` 5 times. It also shows that the box confirms uploads
+with the `Bytes transferred` message HiBurn now requires.
+
+**H4.2: passed.** The user reported that the upload to `0x00C00000` was refused.
+
+**H5: not run.** No `boot` was tried on the box. FR-011 and Story 4 are covered only by automated
+tests, and the `signature_check` question below stays open.
+
+**H6: passed.** The user reported that Android starts normally after `printenv`, `ping`, `upload` and
+`download` had been used. SC-004 is met for these actions; `boot` was not tried.
+
 New facts for later stories:
 
 - Story 3: the box's own network defaults are `192.168.1.10` and server `192.168.1.1`. HiBurn sets its
@@ -138,6 +150,5 @@ New facts for later stories:
 | Item | Settled by | If it differs |
 |------|------------|---------------|
 | Ctrl-C stops startup (**1 of 10 cycles passed**) | H1 | See the fallback in quickstart.md; Stories 1, 3 and 4 are blocked |
-| 5 of 5 identical transfers | H3 | Story 3 stays incomplete |
 
 None of these changes the design, so planning can proceed.

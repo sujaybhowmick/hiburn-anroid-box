@@ -115,7 +115,7 @@ expected reason before implementing. Keep the failing output for the pull reques
 - [X] T037 [US3] In `hiburn/u_boot_client.py`, raise `HiburnError` when a command's reply contains `Unknown command`
 - [X] T038 [US3] Run `make test` and confirm that all tests pass
 - [X] T039 [US3] HARDWARE: Run step H2 of `specs/002-hi3798mv100-support/quickstart.md`. If free memory starts above `0x1000000`, correct `hiburn/devices.py`, `tests/test_devices.py` and `data-model.md` before T040
-- [ ] T040 [US3] HARDWARE: **Progress: ping, upload and download work; 5 matches and H4.2 not confirmed.** Run steps H3 and H4.2 of `specs/002-hi3798mv100-support/quickstart.md` and record the results in `specs/002-hi3798mv100-support/research.md`
+- [X] T040 [US3] HARDWARE: Run steps H3 and H4.2 of `specs/002-hi3798mv100-support/quickstart.md` and record the results in `specs/002-hi3798mv100-support/research.md`
 
 **Checkpoint**: Data can be moved safely to and from the box's memory
 
@@ -137,7 +137,7 @@ expected reason before implementing. Keep the failing output for the pull reques
 
 - [X] T044 [US4] In `boot` in `hiburn/actions.py`, take the flash layout from `data-model.md` `Device profile.mtdparts`, leaving it out when there is none, and check both ranges before the first command
 - [X] T045 [US4] Run `make test` and confirm that all tests pass
-- [ ] T046 [US4] HARDWARE: Run step H5 of `specs/002-hi3798mv100-support/quickstart.md` if compatible images are available, and record the result, or that it was not run, in `specs/002-hi3798mv100-support/research.md`
+- [X] T046 [US4] HARDWARE (**recorded as not run**): Run step H5 of `specs/002-hi3798mv100-support/quickstart.md` if compatible images are available, and record the result, or that it was not run, in `specs/002-hi3798mv100-support/research.md`
 
 **Checkpoint**: All stories complete
 
@@ -148,7 +148,7 @@ expected reason before implementing. Keep the failing output for the pull reques
 - [X] T047 [P] Add a test to `tests/test_devices.py` that runs every supported action against the fake console and asserts that no `saveenv`, `mmc`, `sf`, `nand` or `otp` command is sent for `hi3798mv100` (FR-012). It should pass at once: it is a safety guard
 - [X] T048 [P] Update `README.md`: the supported box, `--device`, `--prompt`, `--console-timeout`, the actions-by-device table, a refreshed `--help` listing, and the `dialout` group as the way to avoid `sudo` for serial-only actions
 - [X] T049 Run `make test` and `make check-dist`, and confirm that `tests/fakes.py` and the fixture are in the sdist
-- [ ] T050 HARDWARE: Run step H6 of `specs/002-hi3798mv100-support/quickstart.md` and confirm that Android still starts (SC-004)
+- [X] T050 HARDWARE: Run step H6 of `specs/002-hi3798mv100-support/quickstart.md` and confirm that Android still starts (SC-004)
 - [ ] T051 Prepare the pull request text: the device-safety statement (Principle I), failing-test evidence (Principle IV) and the hardware results from `specs/002-hi3798mv100-support/research.md`
 
 ---
@@ -164,7 +164,7 @@ expected reason before implementing. Keep the failing output for the pull reques
 - [X] T056 Check the size of each transfer in `hiburn/utils.py`, reading downloads only after the server has stopped
 - [X] T057 Add time limits to `read_response` in `hiburn/u_boot_client.py`
 - [X] T058 Record the unchecked camera writes in Complexity Tracking in `specs/002-hi3798mv100-support/plan.md`
-- [ ] T059 HARDWARE: Repeat step H3 of `specs/002-hi3798mv100-support/quickstart.md`, because the transfer code changed after it passed. Counts towards T040
+- [X] T059 HARDWARE: Repeat step H3 of `specs/002-hi3798mv100-support/quickstart.md`, because the transfer code changed after it passed. Counts towards T040
 
 ---
 
