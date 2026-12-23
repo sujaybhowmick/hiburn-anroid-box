@@ -7,7 +7,7 @@ import pytest
 import hiburn_app
 from hiburn import utils
 from hiburn.u_boot_client import CTRL_C, UBootClient
-from fakes import FakeConsole
+from fakes import BOX_CAPACITY, BOX_MMCINFO, FakeConsole
 
 BOOT_LOG = (Path(__file__).parent / "fixtures" / "hi3798mv100_boot.log").read_bytes()
 AUTOBOOT = b"Press Ctrl+C to stop autoboot\r\n"
@@ -258,3 +258,21 @@ def test_running_operating_system_is_named_instead_of_suggesting_its_prompt(monk
 def test_shell_prompts_are_recognised(text):
     _, message = _fetch_error([text], timeout=1)
     assert "running Android or Linux" in message
+
+
+# --- eMMC commands (spec 003) -----------------------------------------------------
+
+def test_mmc_info_returns_capacity():
+    """The box's own output, as captured."""
+    console = FakeConsole(replies={"mmcinfo 0": BOX_MMCINFO})
+    assert _client(console).mmc_info() == BOX_CAPACITY
+
+
+@pytest.mark.parametrize("reply", [
+    b"", b"No MMC card found\r\n", BOX_MMCINFO.replace(b"Capacity: 7818182656", b"Capacity: 0"),
+    BOX_MMCINFO.replace(b"Rd Block Len: 512", b"Rd Block Len: 4096"),
+], ids=["silent", "no-card", "zero", "other-block-size"])
+def test_mmc_info_without_usable_storage_is_an_error(reply):
+    console = FakeConsole(replies={"mmcinfo 0": reply})
+    with pytest.raises(utils.HiburnError, match="eMMC"):
+        _client(console).mmc_info()

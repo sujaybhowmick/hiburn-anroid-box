@@ -8,7 +8,7 @@ import pytest
 import hiburn_app
 from hiburn import config, devices, utils
 from hiburn.u_boot_client import CTRL_C, UBootClient
-from fakes import FakeConsole
+from fakes import BOX_MMCINFO, FakeBox, FakeConsole
 from test_console import ANSWER, ENV, INTERRUPTED, UNTIL_AUTOBOOT, _run_cli
 
 BOX = ("--device", "hi3798mv100")
@@ -324,7 +324,10 @@ BOX_ACTIONS = {
     "upload": ["--src", "{image}", "--addr", "0x2000000"],
     "boot": ["--uimage", "{image}", "--rootfs", "{image}"],
     "boot --ymodem": ["--uimage", "{image}", "--rootfs", "{image}", "--ymodem"],
+    "partitions": [],
 }
+RAM_COMMANDS = {"printenv", "setenv", "ping", "tftp", "loady", "bootm"}
+ALLOWED_COMMANDS = {"partitions": {"printenv", "mmcinfo"}}  # RAM_COMMANDS for all others
 
 
 @pytest.mark.parametrize("name", BOX_ACTIONS)
@@ -333,13 +336,14 @@ def test_box_actions_send_only_ram_commands(monkeypatch, tftp, image, tmp_path, 
     monkeypatch.setattr("hiburn.ymodem.YModem.transmit", lambda *args, **kwargs: None)
     ready = b"## Ready for binary (ymodem) download\r\n"
     console = _console(**{"ping 192.168.10.2": b"host 192.168.10.2 is alive\r\n",
-                          "loady 0x1ffe0000": ready, "loady 0x1fff0000": ready})
+                          "loady 0x1ffe0000": ready, "loady 0x1fff0000": ready,
+                          "mmcinfo 0": BOX_MMCINFO, "printenv": FakeBox()._do_printenv([], None).encode()})
     options = [option.format(tmp=tmp_path, image=image) for option in BOX_ACTIONS[name]]
     _run_cli(monkeypatch, console, *BOX, "--no-fetch", name.split()[0], *options)
 
     sent = [line.split()[0] for line in _commands(console)]
     assert sent, "the action did nothing"
-    assert set(sent) <= {"printenv", "setenv", "ping", "tftp", "loady", "bootm"}
+    assert set(sent) <= ALLOWED_COMMANDS.get(name, RAM_COMMANDS)
     assert not any(";" in line for line in _commands(console)), "a second command could hide after ';'"
 
 
@@ -349,3 +353,36 @@ def test_every_box_action_is_covered_above(capsys, monkeypatch):
     listed = capsys.readouterr().out.split("Action:")[1].split("{")[1].split("}")[0].split(",")
     refused = {"download_sf", "upload_y"}  # test_box_refuses_unsupported_actions
     assert set(listed) == {name.split()[0] for name in BOX_ACTIONS} | refused
+
+
+# --- listing partitions (spec 003, Story 1) ---------------------------------------
+
+def test_partitions_lists_the_box(monkeypatch, capsys):
+    """SC-001."""
+    _run_cli(monkeypatch, FakeBox(), *BOX, "--no-fetch", "partitions")
+    rows = {line.split()[0]: line.split(maxsplit=5) for line in capsys.readouterr().out.splitlines()}
+    assert len(rows) == 23, "a heading and 22 partitions"
+    assert rows["kernel"] == ["kernel", "150", "MiB", "40", "MiB"]
+    assert rows["sdcard"][:5] == ["sdcard", "3048", "MiB", "4408", "MiB"]
+    protected = {name for name, row in rows.items() if "never written" in " ".join(row[5:])}
+    assert protected == {"fastboot", "bootargs", "deviceinfo", "private"}
+    left_out = {name for name, row in rows.items() if "not in default backup" in " ".join(row[5:])}
+    assert left_out == {"userdata", "cache", "sdcard"}
+
+
+def test_partitions_refused_for_camera_before_connecting(monkeypatch, capsys):
+    """FR-019."""
+    console = FakeBox()
+    with pytest.raises(SystemExit) as error:
+        _run_cli(monkeypatch, console, "partitions")
+    message = capsys.readouterr().err
+    assert error.value.code == 1 and "partitions" in message and "camera" in message
+    assert console.writes == []
+
+
+def test_partitions_reports_bad_layout(monkeypatch, capsys):
+    """FR-002."""
+    with pytest.raises(SystemExit) as error:
+        _run_cli(monkeypatch, FakeBox(layout=None), *BOX, "--no-fetch", "partitions")
+    assert error.value.code == 1
+    assert "blkdevparts" in capsys.readouterr().err
