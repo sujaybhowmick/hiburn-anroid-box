@@ -175,7 +175,9 @@ class boot(Action):
             ntp0_ip=""
         )
 
-    def run(self, args):
+    def get_layout(self, args):
+        """ Return (uimage_addr, rootfs_addr, rootfs_size)
+        """
         uimage_size = os.path.getsize(args.uimage)
         rootfs_size = os.path.getsize(args.rootfs) if args.initrd_size is None else args.initrd_size
 
@@ -187,6 +189,20 @@ class boot(Action):
         else:
             uimage_addr = utils.align_address_up(alignment, args.upload_addr)  # to ensure alignment
             rootfs_addr = utils.align_address_up(alignment, uimage_addr + uimage_size)
+
+        return uimage_addr, rootfs_addr, rootfs_size
+
+    def check(self, args):
+        uimage_addr, rootfs_addr, rootfs_size = self.get_layout(args)
+        check_writes(self.device, [
+            (args.uimage, uimage_addr, os.path.getsize(args.uimage)),
+            # the whole file is uploaded even if --initrd-size is smaller
+            (args.rootfs, rootfs_addr, max(rootfs_size, os.path.getsize(args.rootfs))),
+        ])
+
+    def run(self, args):
+        self.check(args)
+        uimage_addr, rootfs_addr, rootfs_size = self.get_layout(args)
 
         logging.info("Kernel uImage upload addr {:#x}; RootFS image upload addr {:#x}".format(
             uimage_addr, rootfs_addr
@@ -203,7 +219,9 @@ class boot(Action):
         bootargs += "console={} ".format(self.config["linux_console"])
         bootargs += "ip=" + self.get_bootargs_ip(args) + " "
 
-        bootargs += "mtdparts=hi_sfc:512k(boot) "
+        mtdparts = DEVICES[self.device]["mtdparts"]
+        if mtdparts is not None:
+            bootargs += "mtdparts={} ".format(mtdparts)
         bootargs += "root=/dev/ram0 ro initrd={:#x},{}".format(rootfs_addr, rootfs_size)
 
         logging.info("Load kernel with bootargs: {}".format(bootargs))

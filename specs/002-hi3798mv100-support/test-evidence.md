@@ -79,3 +79,23 @@ FAILED tests/test_console.py::test_shell_prompts_are_recognised[shell@box:/ $ ]
 FAILED tests/test_console.py::test_shell_prompts_are_recognised[root@Hi3798MV100:/ # \r\nrtk_btusb: noise\r\n]
 10 failed, 34 passed, 4 warnings in 0.14s
 ```
+
+## Story 4
+
+The camera regression test passed before `boot` was changed, as intended.
+
+```text
+FAILED tests/test_devices.py::test_box_boot - AssertionError: assert ['setenv...
+FAILED tests/test_devices.py::test_box_boot_refuses_unsafe_places[over-u-boot-tftp]
+FAILED tests/test_devices.py::test_box_boot_refuses_unsafe_places[over-u-boot-ymodem]
+FAILED tests/test_devices.py::test_box_boot_refuses_unsafe_places[rootfs-past-end-tftp]
+FAILED tests/test_devices.py::test_box_boot_refuses_unsafe_places[rootfs-past-end-ymodem]
+FAILED tests/test_devices.py::test_box_boot_refuses_unsafe_places[camera-address-tftp]
+FAILED tests/test_devices.py::test_box_boot_refuses_unsafe_places[camera-address-ymodem]
+FAILED tests/test_devices.py::test_box_boot_refuses_unsafe_places[too-big-tftp]
+FAILED tests/test_devices.py::test_box_boot_refuses_unsafe_places[too-big-ymodem]
+FAILED tests/test_devices.py::test_box_boot_refuses_unsafe_places[initrd-past-end-tftp]
+FAILED tests/test_devices.py::test_box_boot_refuses_unsafe_places[initrd-past-end-ymodem]
+FAILED tests/test_devices.py::test_box_boot_checks_the_file_even_if_initrd_size_is_smaller
+12 failed, 4 passed, 28 deselected in 0.07s
+```

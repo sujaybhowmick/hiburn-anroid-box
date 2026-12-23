@@ -129,14 +129,14 @@ expected reason before implementing. Keep the failing output for the pull reques
 
 ### Tests for User Story 4 (write first, must fail)
 
-- [ ] T041 [US4] In `tests/test_devices.py`, test that `boot` for `hi3798mv100` sends `bootargs` with `mem=536870912`, `console=ttyAMA0,115200` and no `mtdparts`, and places both images inside the window
-- [ ] T042 [US4] In `tests/test_devices.py`, test that `boot` sends nothing when images do not fit, when `--upload-addr` is outside the window, or when `--initrd-size` pushes the range out of it, with both TFTP and `--ymodem`
-- [ ] T043 [US4] In `tests/test_devices.py`, add a regression test fixing the exact `bootargs` that `boot` sends for `camera` today. Write it before T044 changes `boot`; it should pass at once (FR-014)
+- [X] T041 [US4] In `tests/test_devices.py`, test that `boot` for `hi3798mv100` sends `bootargs` with `mem=536870912`, `console=ttyAMA0,115200` and no `mtdparts`, and places both images inside the window
+- [X] T042 [US4] In `tests/test_devices.py`, test that `boot` sends nothing when images do not fit, when `--upload-addr` is outside the window, or when `--initrd-size` pushes the range out of it, with both TFTP and `--ymodem`
+- [X] T043 [US4] In `tests/test_devices.py`, add a regression test fixing the exact `bootargs` that `boot` sends for `camera` today. Write it before T044 changes `boot`; it should pass at once (FR-014)
 
 ### Implementation for User Story 4
 
-- [ ] T044 [US4] In `boot` in `hiburn/actions.py`, take the flash layout from `data-model.md` `Device profile.mtdparts`, leaving it out when there is none, and check both ranges before the first command
-- [ ] T045 [US4] Run `make test` and confirm that all tests pass
+- [X] T044 [US4] In `boot` in `hiburn/actions.py`, take the flash layout from `data-model.md` `Device profile.mtdparts`, leaving it out when there is none, and check both ranges before the first command
+- [X] T045 [US4] Run `make test` and confirm that all tests pass
 - [ ] T046 [US4] HARDWARE: Run step H5 of `specs/002-hi3798mv100-support/quickstart.md` if compatible images are available, and record the result, or that it was not run, in `specs/002-hi3798mv100-support/research.md`
 
 **Checkpoint**: All stories complete
