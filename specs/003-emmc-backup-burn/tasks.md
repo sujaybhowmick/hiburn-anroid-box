@@ -63,22 +63,22 @@ in `specs/003-emmc-backup-burn/test-evidence.md` that they fail because the beha
 
 ### Tests for User Story 2
 
-- [ ] T014 [P] [US2] Tests in `tests/test_console.py` for `UBootClient.mmc_read` and `crc32`: numbers sent with `0x`; an error on `ERROR`, a missing result, or a reply for another block, count or address
-- [ ] T015 [P] [US2] Tests in `tests/test_emmc.py` for the backup folder: every rule of `data-model.md` `Backup`; no MAC address in any file; modes `0600` and `0700`; ownership under `sudo`; damaged, short, missing and unrecorded files; invalid `backup.json`
-- [ ] T016 [P] [US2] Tests in `tests/test_backup.py` for the action: default and named partitions; content equal to the box's; pieces of 16 MiB and a shorter last one; a checksum difference and a read `ERROR` fail and leave nothing recorded; resuming keeps verified partitions and repeats incomplete ones; a folder of another box, an existing unrecorded file and too little disk space are refused before reading; progress and the privacy warning (FR-003 to FR-010, FR-020)
-- [ ] T017 [US2] Tests in `tests/test_backup.py` that `verify_backup` works without `--serial`, exits with 1 and names a damaged file, and that every other action still requires `--serial` or `--serial-over-telnet`
-- [ ] T018 [US2] Change the storage guard in `tests/test_devices.py` to one allow-list per action, as in contracts/cli.md "Commands sent to the box". Existing actions keep their list, `backup` must not send `mmc write`, and `crc32` must have exactly two arguments (FR-009)
-- [ ] T019 [US2] Run T014-T018, confirm that they fail for the expected reason, and record it in `specs/003-emmc-backup-burn/test-evidence.md`
+- [X] T014 [P] [US2] Tests in `tests/test_console.py` for `UBootClient.mmc_read` and `crc32`: numbers sent with `0x`; an error on `ERROR`, a missing result, or a reply for another block, count or address
+- [X] T015 [P] [US2] Tests in `tests/test_emmc.py` for the backup folder: every rule of `data-model.md` `Backup`; no MAC address in any file; modes `0600` and `0700`; ownership under `sudo`; damaged, short, missing and unrecorded files; invalid `backup.json`
+- [X] T016 [P] [US2] Tests in `tests/test_backup.py` for the action: default and named partitions; content equal to the box's; pieces of 16 MiB and a shorter last one; a checksum difference and a read `ERROR` fail and leave nothing recorded; resuming keeps verified partitions and repeats incomplete ones; a folder of another box, an existing unrecorded file and too little disk space are refused before reading; progress and the privacy warning (FR-003 to FR-010, FR-020)
+- [X] T017 [US2] Tests in `tests/test_backup.py` that `verify_backup` works without `--serial`, exits with 1 and names a damaged file, and that every other action still requires `--serial` or `--serial-over-telnet`
+- [X] T018 [US2] Change the storage guard in `tests/test_devices.py` to one allow-list per action, as in contracts/cli.md "Commands sent to the box". Existing actions keep their list, `backup` must not send `mmc write`, and `crc32` must have exactly two arguments (FR-009)
+- [X] T019 [US2] Run T014-T018, confirm that they fail for the expected reason, and record it in `specs/003-emmc-backup-burn/test-evidence.md`
 
 ### Implementation for User Story 2
 
-- [ ] T020 [P] [US2] Add `mmc_read` and `crc32` to `hiburn/u_boot_client.py`
-- [ ] T021 [US2] Add the backup folder to `hiburn/emmc.py`, enforcing `data-model.md` `Backup.version`, `Backup.device`, `Backup.box_id`, `Backup.capacity`, `Backup.layout`, `Backup.partitions.<name>.size`, `Backup.partitions.<name>.offset` and `Backup.partitions.<name>.sha256`
-- [ ] T022 [US2] Add copying from eMMC to file in 16 MiB pieces to `hiburn/emmc.py`: read, checksum in memory, download, compare, append to `.part`; rename and record at the end (research R2, R3)
-- [ ] T023 [US2] Add the `backup` and `verify_backup` actions to `hiburn/actions.py`
-- [ ] T024 [US2] Register both in `hiburn_app.py`, and let an action declare that it needs no connection
-- [ ] T025 [US2] Run `make test` and `make check-dist` (targets in `Makefile`); all pass
-- [ ] T026 [US2] Document listing, backing up, the privacy warning and what a default backup leaves out in `README.md`
+- [X] T020 [P] [US2] Add `mmc_read` and `crc32` to `hiburn/u_boot_client.py`
+- [X] T021 [US2] Add the backup folder to `hiburn/emmc.py`, enforcing `data-model.md` `Backup.version`, `Backup.device`, `Backup.box_id`, `Backup.capacity`, `Backup.layout`, `Backup.partitions.<name>.size`, `Backup.partitions.<name>.offset` and `Backup.partitions.<name>.sha256`
+- [X] T022 [US2] Add copying from eMMC to file in 16 MiB pieces to `hiburn/emmc.py`: read, checksum in memory, download, compare, append to `.part`; rename and record at the end (research R2, R3)
+- [X] T023 [US2] Add the `backup` and `verify_backup` actions to `hiburn/actions.py`
+- [X] T024 [US2] Register both in `hiburn_app.py`, and let an action declare that it needs no connection
+- [X] T025 [US2] Run `make test` and `make check-dist` (targets in `Makefile`); all pass
+- [X] T026 [US2] Document listing, backing up, the privacy warning and what a default backup leaves out in `README.md`
 - [ ] T027 [US2] HARDWARE: Run H2 of `specs/003-emmc-backup-burn/quickstart.md` and record the result in `specs/003-emmc-backup-burn/research.md` (SC-002)
 - [ ] T028 [US2] HARDWARE: Run H3 of `specs/003-emmc-backup-burn/quickstart.md`, copy the backup to a second place, and record the result and duration in `specs/003-emmc-backup-burn/research.md` (SC-003)
 

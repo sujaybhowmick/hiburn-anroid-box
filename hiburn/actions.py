@@ -1,6 +1,7 @@
 import logging
 import ipaddress
 import os
+import shutil
 from . import emmc
 from . import utils
 from . import ymodem
@@ -11,6 +12,7 @@ from .utils import HiburnError
 # -------------------------------------------------------------------------------------------------
 class Action:
     writes_memory = False  # whether it writes to device's RAM
+    needs_connection = True
 
     def __init__(self, client, config, device=DEFAULT_DEVICE):
         self.client = client
@@ -69,8 +71,12 @@ class EmmcAction(Action):
                 type(self).__name__, self.device
             ))
 
-    def get_partitions(self):
-        return emmc.parse_layout(self.client.printenv(), self.client.mmc_info(), self.device)
+    def read_box(self):
+        """ Return (U-Boot's variables, capacity of eMMC, its partitions)
+        """
+        env = self.client.printenv()
+        capacity = self.client.mmc_info()
+        return env, capacity, emmc.parse_layout(env, capacity, self.device)
 
 
 def add_actions(parser, *actions):
@@ -310,7 +316,8 @@ class partitions(EmmcAction):
     def run(self, args):
         row = "{:<14}{:>12}{:>12}  {}"
         print(row.format("name", "offset", "size", "notes").rstrip())
-        for partition in self.get_partitions():
+        _, _, partitions = self.read_box()
+        for partition in partitions:
             notes = []
             if partition.protected:
                 notes.append("never written")
@@ -319,3 +326,89 @@ class partitions(EmmcAction):
             print(row.format(
                 partition.name, emmc.format_size(partition.offset), emmc.format_size(partition.size), ", ".join(notes)
             ).rstrip())
+
+
+# -------------------------------------------------------------------------------------------------
+class backup(EmmcAction):
+    """ Save partitions of device's eMMC to files. Reads eMMC, never writes to it
+    """
+    writes_memory = True
+
+    @classmethod
+    def add_arguments(cls, parser):
+        parser.add_argument("--dir", type=str, required=True,
+            help="Folder for the backup, its parent must exist. Run again with the same folder to continue")
+        parser.add_argument("--partition", type=str, action="append", metavar="NAME",
+            help="Partition to save, may be repeated, default: all but those marked by `partitions`")
+
+    def select(self, partitions, names):
+        known = [p.name for p in partitions]
+        for name in names or ():
+            if name not in known:
+                raise HiburnError("There is no partition {}. The device has: {}.".format(name, ", ".join(known)))
+        return [p for p in partitions if (p.name in names if names else p.in_default_backup)]
+
+    def run(self, args):
+        env, capacity, partitions = self.read_box()
+        selected = self.select(partitions, args.partition)
+        backup = emmc.Backup.open(args.dir, self.device, emmc.get_box_id(env), capacity, partitions)
+
+        missing = []
+        for partition in selected:
+            if partition.name in backup.partitions:
+                backup.verify(partition.name)
+                print("{} is already saved".format(partition.name))
+            else:
+                backup.check_can_save(partition.name)
+                missing.append(partition)
+
+        needed = sum(p.size for p in missing)
+        free = shutil.disk_usage(args.dir).free
+        if free < needed:
+            raise HiburnError("Not enough disk space in {}: {} needed, {} free.".format(
+                args.dir, emmc.format_size(needed), emmc.format_size(free >> 20 << 20)
+            ))
+
+        print("Saving {} partitions, {}".format(len(missing), emmc.format_size(needed)))
+        if missing:
+            self.configure_network()
+        for partition in missing:
+            with backup.saving(partition.name) as output:
+                emmc.read_partition(self.client, self.device, partition, output, str(self.host_ip))
+
+        print("Backup is complete and verified: {}".format(args.dir))
+        left_out = [p.name for p in partitions if p.name not in backup.partitions]
+        if left_out:
+            print("Not in this backup: {}".format(", ".join(left_out)))
+        print("Keep it private: it identifies your device and may contain personal data.")
+
+
+# -------------------------------------------------------------------------------------------------
+class verify_backup(EmmcAction):
+    """ Check files of a backup, the device isn't needed
+    """
+    needs_connection = False
+
+    @classmethod
+    def add_arguments(cls, parser):
+        parser.add_argument("--dir", type=str, required=True, help="Folder with the backup")
+
+    def run(self, args):
+        backup = emmc.Backup.load(args.dir)
+        if not backup.partitions:
+            raise HiburnError("The backup in {} is empty.".format(args.dir))
+
+        problems = []
+        for item in backup.layout:
+            if item["name"] in backup.partitions:
+                try:
+                    backup.verify(item["name"])
+                    print("{}: OK".format(item["name"]))
+                except HiburnError as error:
+                    problems.append(str(error))
+        left_out = [item["name"] for item in backup.layout if item["name"] not in backup.partitions]
+        if left_out:
+            print("Not in this backup: {}".format(", ".join(left_out)))
+        if problems:
+            raise HiburnError("\n".join(problems))
+        print("All saved partitions are intact")

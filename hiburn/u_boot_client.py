@@ -143,7 +143,9 @@ class UBootClient:
         self._write(cmd + "\n")
         echoed = self._readline()
         if not echoed.endswith(cmd):
-            raise RuntimeError("echoed data '{}' doesn't match input '{}'".format(echoed, cmd))
+            raise HiburnError("The device received a garbled command: echoed data '{}' doesn't match input '{}'.".format(
+                echoed, cmd
+            ))
 
     @staticmethod
     def _check_known_command(line):
@@ -248,6 +250,35 @@ class UBootClient:
         if info.get("Rd Block Len", "").strip() != "512":
             raise HiburnError("The device's eMMC doesn't use blocks of 512 bytes.")
         return int(capacity)
+
+    def mmc_read(self, addr, block, count):
+        """ Read `count` blocks of eMMC into RAM
+        """
+        self.write_command("mmc read 0 {:#x} {:#x} {:#x}".format(addr, block, count))
+        self._check_mmc_reply("read", block, count, self.read_response())
+
+    @staticmethod
+    def _check_mmc_reply(verb, block, count, response):
+        # U-Boot takes hex numbers but prints decimal ones
+        expected = "dev # 0, block # {0}, count {1} ... {1} blocks {2}: OK".format(block, count, verb)
+        if not any(line.strip().endswith(expected) for line in response):
+            raise HiburnError("The device failed to confirm that {} eMMC blocks from {} were {}.{}".format(
+                count, block, verb, "".join("\n  " + line for line in response[-SHOWN_LOG_LINES:] if line.strip())
+            ))
+
+    def crc32(self, addr, size):
+        """ Return checksum of device's RAM
+        """
+        self.write_command("crc32 {:#x} {:#x}".format(addr, size))
+        response = self.read_response()
+        pattern = r"CRC32 for {:08x} \.\.\. {:08x} ==> ([0-9a-f]{{8}})\s*".format(addr, addr + size - 1)
+        for line in response:
+            match = re.fullmatch(pattern, line)
+            if match:
+                return int(match[1], 16)
+        raise HiburnError("The device didn't return a checksum of its memory.{}".format(
+            "".join("\n  " + line for line in response[-SHOWN_LOG_LINES:] if line.strip())
+        ))
 
     def loady(self, addr, data, long=True):
         self.write_command("loady {:#x}".format(addr))

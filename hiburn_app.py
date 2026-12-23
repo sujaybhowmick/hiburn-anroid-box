@@ -72,7 +72,7 @@ def run():
         help="Print debug output"
     )
 
-    mutexg = parser.add_mutually_exclusive_group(required=True)
+    mutexg = parser.add_mutually_exclusive_group()
     mutexg.add_argument("--serial", type=utils.str2serial_kwargs, metavar="V",
         help="Serial port 'port[:baudrate[:DPS]]'")
     mutexg.add_argument("--serial-over-telnet", type=utils.str2endpoint, metavar="V",
@@ -105,7 +105,9 @@ def run():
         actions.upload,
         actions.upload_y,
         actions.boot,
-        actions.partitions
+        actions.partitions,
+        actions.backup,
+        actions.verify_backup
     )
 
     args = parser.parse_args()
@@ -113,8 +115,14 @@ def run():
     config = get_config_from_args(args, DEFAULT_CONFIG_DESC, devices.DEVICES[args.device]["config"])
 
     action = getattr(args, "action", None)
+    needs_connection = action is None or action.needs_connection
+    if needs_connection and args.serial is None and args.serial_over_telnet is None:
+        parser.error("one of the arguments --serial --serial-over-telnet is required")
     if action is not None:
         action(None, config, args.device).check(args)
+    if not needs_connection:
+        action(None, config, args.device).run(args)
+        return
 
     if args.serial is not None:
         client = UBootClient.create_with_serial(extra_prompts=args.prompt, **args.serial)

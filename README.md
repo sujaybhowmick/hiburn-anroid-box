@@ -138,6 +138,7 @@ foo@bar:~/hiburn$ uv run hiburn --serial /dev/ttyUSB0:115200 --device hi3798mv10
 | `boot` | yes | yes, same limits. **Not tested on a real box yet** |
 | `download_sf` | yes | no, the box has no SPI flash |
 | `upload_y` | unfinished | no |
+| `partitions`, `backup`, `verify_backup` | no | yes, see [below](#backup) |
 
 - Always pass `--device` together with `--no-fetch`. Without a startup log HiBurn can't notice that the
   wrong device is selected.
@@ -146,7 +147,7 @@ foo@bar:~/hiburn$ uv run hiburn --serial /dev/ttyUSB0:115200 --device hi3798mv10
 - `boot` needs a kernel and root filesystem built for Hi3798MV100. HiBurn doesn't check the load
   address stored in the uImage; the box's own kernel uses `0x02000000`.
 
-**Network setup for `ping`, `upload`, `download` and `boot`.** Connect the box's Ethernet port to the
+**Network setup for `ping`, `upload`, `download`, `boot` and `backup`.** Connect the box's Ethernet port to the
 computer. The box drops the link between commands, which makes NetworkManager remove the address, so
 take the port out of its control (replace `eth0` with your port from `ip -br link`):
 
@@ -163,6 +164,26 @@ If HiBurn says that port 69 is in use, stop the other TFTP server, for example w
 foo@bar:~$ sudo ip addr del 192.168.10.2/24 dev eth0
 foo@bar:~$ sudo nmcli device set eth0 managed yes
 ```
+
+### Backing up the eMMC <a name="backup"></a>
+
+These actions only read from the eMMC. `partitions` lists what is on the box, `backup` saves partitions to a
+folder, and `verify_backup` checks the files later, without the box:
+
+```console
+foo@bar:~/hiburn$ H=".venv/bin/python -B .venv/bin/hiburn --device hi3798mv100"
+foo@bar:~/hiburn$ sudo $H --serial /dev/ttyUSB0:115200 partitions
+foo@bar:~/hiburn$ sudo $H --serial /dev/ttyUSB0:115200 backup --dir ~/box-backup
+foo@bar:~/hiburn$ $H verify_backup --dir ~/box-backup
+```
+
+- `backup` saves everything except `userdata`, `cache` and `sdcard`, about 1.4 GB. **Your apps, settings and
+  personal files are not included.** Name partitions to save only those: `--partition kernel --partition logo`.
+- Every piece is compared with the box's memory by checksum. If something fails, run the same command
+  again: partitions that are already saved are kept.
+- Files belong to you and are readable only by you. **Keep the backup private**: it contains data that
+  identifies the box, such as its MAC address, and may contain personal data.
+- `python -B` stops `sudo` from leaving cache folders that belong to root in the project.
 
 ## :wrench: Development <a name="development"></a>
 

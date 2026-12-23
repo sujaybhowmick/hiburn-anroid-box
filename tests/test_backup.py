@@ -5,6 +5,7 @@ import shutil
 import sys
 
 import pytest
+import serial
 
 import hiburn_app
 from hiburn import utils
@@ -106,6 +107,15 @@ def test_failure_records_nothing_and_can_be_resumed(monkeypatch, capsys, box, tm
     _backup(monkeypatch, box, path, "bootargs", "system")
     assert _recorded(path) == {"bootargs", "system"}
     assert len(_reads(box)) == 2, "bootargs isn't read again"
+
+
+def test_lost_serial_port_is_not_blamed_on_the_file(monkeypatch, capsys, box, tmp_path):
+    def lost(*args):
+        raise serial.SerialException("device disconnected")
+    monkeypatch.setattr("hiburn.u_boot_client.UBootClient.crc32", lost)
+    message = _fails(monkeypatch, capsys, box, tmp_path / "b", "bootargs")
+    assert "device disconnected" in message and "Can't save" not in message
+    assert _recorded(tmp_path / "b") == set()
 
 
 def test_damaged_file_is_reported_not_replaced(monkeypatch, capsys, box, tmp_path):

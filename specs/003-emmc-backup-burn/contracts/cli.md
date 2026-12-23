@@ -24,7 +24,7 @@ All need `--device hi3798mv100`. Errors go to stderr with exit code 1 and no tra
 | Unknown partition | the known names |
 | Protected partition | that no option allows it |
 | No verified backup of the partition | the `backup` command to run |
-| Backup from another box, or box not identifiable | that they don't match |
+| Backup from another box, or box not identifiable (`backup` too) | that they don't match |
 | Image empty, too large, packed, or not a multiple of 512 bytes | the reason and the limit |
 | Too little disk space (`backup`) | needed and free space |
 | Backup file exists but isn't recorded | its name; it isn't overwritten |

@@ -30,7 +30,8 @@ slightly different build, so facts marked *source only* are confirmed by quickst
 - **Decision**: 16 MiB for every transfer, read and write.
 - **Rationale**: TFTP counts blocks with 16 bits. With the smallest block size (512 bytes) the count wraps
   at 32 MiB, and both ends would have to handle that identically. 10 MB transfers matched 5 of 5 times in
-  feature 002. A default backup (1424 MiB) is 89 pieces, which also gives natural progress steps.
+  feature 002. A default backup (1424 MiB) is 100 pieces, because every partition
+  ends with its own shorter one, which also gives natural progress steps.
 - **Rejected**: Whole partitions in one transfer (untested, wraps, a failure repeats everything).
 
 ## R4. Upload the whole image before the first write
@@ -67,7 +68,7 @@ slightly different build, so facts marked *source only* are confirmed by quickst
 
 - **Decision**: SHA-256 of the `ethaddr` variable. Only the hash is recorded.
 - **Confirmed on the box (P1, 2026-12-23)**: the user reported that `ethaddr` exists. On a box without it,
-  HiBurn refuses to burn or restore.
+  HiBurn refuses to back up, burn or restore: such a backup could never be restored.
 - **Rejected**: `mmcinfo` output (the source prints maker and model, not a serial number).
 
 ## R9. Hibernate (fast start)
