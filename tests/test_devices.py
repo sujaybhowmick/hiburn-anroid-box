@@ -17,13 +17,13 @@ WINDOW_START, WINDOW_END = 0x01000000, 0x3E000000
 
 @pytest.fixture
 def tftp(monkeypatch):
-    """Replaces the TFTP server; records its starts and creates the file a device would send."""
+    """Replaces the TFTP server; records its starts and creates the 4 KiB file a device would send."""
     starts = []
 
     class FakeTftp:
         def __init__(self, root_dir, **kwargs):
             starts.append(kwargs)
-            (Path(root_dir) / "0").write_bytes(b"from device")
+            (Path(root_dir) / "0").write_bytes(b"d" * 0x1000)
 
         def __enter__(self):
             return self
@@ -53,8 +53,12 @@ def _commands(console):
     return [data.decode().strip() for data in console.written() if data != CTRL_C]
 
 
+# What U-Boot prints after receiving the `image` fixture.
+RECEIVED = b"Downloading: *\x08####\r\ndone\r\nBytes transferred = 4096 (1000 hex)\r\n"
+
+
 def _console(**replies):
-    return FakeConsole(replies={"*": b"", **replies}, on_ctrl_c=ANSWER)
+    return FakeConsole(replies={"*": RECEIVED, **replies}, on_ctrl_c=ANSWER)
 
 
 # --- profiles ---------------------------------------------------------------------
@@ -107,6 +111,19 @@ def test_writes_outside_the_window_are_refused(start, size):
         assert text in str(error.value)
 
 
+@pytest.mark.parametrize("start", [0x02000001, 0x02000004, 0x02000020])
+def test_misaligned_writes_are_refused(start):
+    """Constitution I. 64 bytes is the CPU's cache line."""
+    with pytest.raises(utils.HiburnError, match="multiple of 64") as error:
+        devices.check_writes("hi3798mv100", [("image", start, 1)])
+    assert "{:#010x}".format(start) in str(error.value)
+
+
+def test_address_used_by_the_box_itself_is_accepted():
+    """Its own `bootcmd` loads the kernel here: a uImage header is 64 bytes."""
+    devices.check_writes("hi3798mv100", [("image", 0x01FFBFC0, 0x1000)])
+
+
 def test_overlapping_writes_are_refused():
     adjacent = [("kernel", 0x02000000, 0x1000), ("rootfs", 0x02001000, 0x1000)]
     devices.check_writes("hi3798mv100", adjacent)
@@ -118,6 +135,7 @@ def test_overlapping_writes_are_refused():
 
 def test_camera_writes_are_not_checked():
     """FR-014."""
+    devices.check_writes("camera", [("misaligned", 0x82000001, 1)])
     devices.check_writes("camera", [("a", 0, 0x1000), ("b", 0, 0x1000)])
 
 
@@ -146,7 +164,7 @@ def test_box_download_may_read_outside_the_window(monkeypatch, tftp, tmp_path):
     console, dst = _console(), tmp_path / "dump"
     _run_cli(monkeypatch, console, *BOX, "--no-fetch", "download", "--dst", str(dst),
              "--addr", "0xC00000", "--size", "4K")
-    assert dst.read_bytes() == b"from device"
+    assert dst.read_bytes() == b"d" * 0x1000
 
 
 def test_camera_upload_commands_unchanged(monkeypatch, tftp, image):
@@ -162,7 +180,7 @@ def test_camera_upload_commands_unchanged(monkeypatch, tftp, image):
 # --- wrong device selected --------------------------------------------------------
 
 def _box_startup(**replies):
-    return FakeConsole([UNTIL_AUTOBOOT, INTERRUPTED], replies={"*": b"", **replies})
+    return FakeConsole([UNTIL_AUTOBOOT, INTERRUPTED], replies={"*": RECEIVED, **replies})
 
 
 @pytest.mark.parametrize("action", ["upload", "boot"])
@@ -180,7 +198,7 @@ def test_box_with_camera_defaults_refuses_writes(monkeypatch, capsys, tftp, imag
 
 def test_box_with_camera_defaults_allows_harmless_actions(monkeypatch, capsys, tftp, tmp_path):
     for options in (["printenv"], ["ping"],
-                    ["download", "--dst", str(tmp_path / "d"), "--addr", "0", "--size", "1"]):
+                    ["download", "--dst", str(tmp_path / "d"), "--addr", "0", "--size", "4K"]):
         console = _box_startup(printenv=ENV, **{"ping 192.168.10.2": b"host 192.168.10.2 is alive\r\n"})
         _run_cli(monkeypatch, console, "--reset-cmd", "true", *options)
     assert "Network is fine" in capsys.readouterr().out
@@ -302,7 +320,7 @@ def test_box_boot_checks_the_file_even_if_initrd_size_is_smaller(monkeypatch, ca
 BOX_ACTIONS = {
     "printenv": [],
     "ping": [],
-    "download": ["--dst", "{tmp}/dump", "--addr", "0x2000000", "--size", "1K"],
+    "download": ["--dst", "{tmp}/dump", "--addr", "0x2000000", "--size", "4K"],
     "upload": ["--src", "{image}", "--addr", "0x2000000"],
     "boot": ["--uimage", "{image}", "--rootfs", "{image}"],
     "boot --ymodem": ["--uimage", "{image}", "--rootfs", "{image}", "--ymodem"],
