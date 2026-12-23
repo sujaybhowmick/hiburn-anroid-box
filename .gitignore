@@ -5,3 +5,5 @@ dist/
 build/
 *.egg-info/
 .idea/
+/box.log
+/hiburn-debug.txt
