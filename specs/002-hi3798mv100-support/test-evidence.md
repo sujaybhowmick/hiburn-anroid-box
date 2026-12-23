@@ -99,3 +99,7 @@ FAILED tests/test_devices.py::test_box_boot_refuses_unsafe_places[initrd-past-en
 FAILED tests/test_devices.py::test_box_boot_checks_the_file_even_if_initrd_size_is_smaller
 12 failed, 4 passed, 28 deselected in 0.07s
 ```
+
+## Storage guard (T047)
+
+Passed at once, as planned for a guard. Temporarily adding `saveenv` to `boot` made it fail.

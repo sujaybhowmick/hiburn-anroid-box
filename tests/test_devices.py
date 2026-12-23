@@ -295,3 +295,39 @@ def test_box_boot_checks_the_file_even_if_initrd_size_is_smaller(monkeypatch, ca
     assert error.value.code == 1
     assert "rootfs.img (65537 bytes) at 0x3dff0000" in capsys.readouterr().err
     assert console.writes == []
+
+
+# --- persistent storage is never written ------------------------------------------
+
+BOX_ACTIONS = {
+    "printenv": [],
+    "ping": [],
+    "download": ["--dst", "{tmp}/dump", "--addr", "0x2000000", "--size", "1K"],
+    "upload": ["--src", "{image}", "--addr", "0x2000000"],
+    "boot": ["--uimage", "{image}", "--rootfs", "{image}"],
+    "boot --ymodem": ["--uimage", "{image}", "--rootfs", "{image}", "--ymodem"],
+}
+
+
+@pytest.mark.parametrize("name", BOX_ACTIONS)
+def test_box_actions_send_only_ram_commands(monkeypatch, tftp, image, tmp_path, name):
+    """FR-012. An allow-list, so `saveenv`, `mmc`, `nand`, `otp...` and anything new must fail here."""
+    monkeypatch.setattr("hiburn.ymodem.YModem.transmit", lambda *args, **kwargs: None)
+    ready = b"## Ready for binary (ymodem) download\r\n"
+    console = _console(**{"ping 192.168.10.2": b"host 192.168.10.2 is alive\r\n",
+                          "loady 0x1ffe0000": ready, "loady 0x1fff0000": ready})
+    options = [option.format(tmp=tmp_path, image=image) for option in BOX_ACTIONS[name]]
+    _run_cli(monkeypatch, console, *BOX, "--no-fetch", name.split()[0], *options)
+
+    sent = [line.split()[0] for line in _commands(console)]
+    assert sent, "the action did nothing"
+    assert set(sent) <= {"printenv", "setenv", "ping", "tftp", "loady", "bootm"}
+    assert not any(";" in line for line in _commands(console)), "a second command could hide after ';'"
+
+
+def test_every_box_action_is_covered_above(capsys, monkeypatch):
+    with pytest.raises(SystemExit):
+        _run_cli(monkeypatch, FakeConsole(), "--help")
+    listed = capsys.readouterr().out.split("Action:")[1].split("{")[1].split("}")[0].split(",")
+    refused = {"download_sf", "upload_y"}  # test_box_refuses_unsupported_actions
+    assert set(listed) == {name.split()[0] for name in BOX_ACTIONS} | refused

@@ -145,9 +145,9 @@ expected reason before implementing. Keep the failing output for the pull reques
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T047 [P] Add a test to `tests/test_devices.py` that runs every supported action against the fake console and asserts that no `saveenv`, `mmc`, `sf`, `nand` or `otp` command is sent for `hi3798mv100` (FR-012). It should pass at once: it is a safety guard
-- [ ] T048 [P] Update `README.md`: the supported box, `--device`, `--prompt`, `--console-timeout`, the actions-by-device table, a refreshed `--help` listing, and the `dialout` group as the way to avoid `sudo` for serial-only actions
-- [ ] T049 Run `make test` and `make check-dist`, and confirm that `tests/fakes.py` and the fixture are in the sdist
+- [X] T047 [P] Add a test to `tests/test_devices.py` that runs every supported action against the fake console and asserts that no `saveenv`, `mmc`, `sf`, `nand` or `otp` command is sent for `hi3798mv100` (FR-012). It should pass at once: it is a safety guard
+- [X] T048 [P] Update `README.md`: the supported box, `--device`, `--prompt`, `--console-timeout`, the actions-by-device table, a refreshed `--help` listing, and the `dialout` group as the way to avoid `sudo` for serial-only actions
+- [X] T049 Run `make test` and `make check-dist`, and confirm that `tests/fakes.py` and the fixture are in the sdist
 - [ ] T050 HARDWARE: Run step H6 of `specs/002-hi3798mv100-support/quickstart.md` and confirm that Android still starts (SC-004)
 - [ ] T051 Prepare the pull request text: the device-safety statement (Principle I), failing-test evidence (Principle IV) and the hardware results from `specs/002-hi3798mv100-support/research.md`
 
