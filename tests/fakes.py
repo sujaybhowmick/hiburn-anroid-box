@@ -1,4 +1,5 @@
 """Hardware-free stand-ins for the device connection (Constitution IV)."""
+import random
 import zlib
 from pathlib import Path
 
@@ -96,6 +97,8 @@ BOX_MMCINFO = (
     b"Rd Block Len: 512\r\nMMC version 4.0\r\nHigh Capacity: Yes\r\nCapacity: 7818182656\r\nBus Width: 8-bit\r\n"
 )
 BLOCK = 512
+SMALL_LAYOUT = "1M(fastboot),1M(bootargs),1M(deviceinfo),17M(system),1M(userdata),1M(cache),1M(private),-(sdcard)"
+SMALL_CAPACITY = 32 << 20
 
 
 class SparseBytes:
@@ -268,3 +271,11 @@ class FakeBox(FakeConsole):
                 box.tftp_running = False
 
         return FakeTftpServer
+
+
+def small_box(**kwargs):
+    """ A box with little storage, filled with data, `system` needs two pieces
+    """
+    box = FakeBox(layout=SMALL_LAYOUT, capacity=SMALL_CAPACITY, **kwargs)
+    box.emmc.write(0, random.Random(1).randbytes(SMALL_CAPACITY))
+    return box

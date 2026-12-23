@@ -276,3 +276,61 @@ def test_mmc_info_without_usable_storage_is_an_error(reply):
     console = FakeConsole(replies={"mmcinfo 0": reply})
     with pytest.raises(utils.HiburnError, match="eMMC"):
         _client(console).mmc_info()
+
+
+READ_OK = b"\r\nMMC read: dev # 0, block # 102400, count 32768 ... 32768 blocks read: OK\r\n\r\n88288745 Bytes/s\r\n"
+
+
+def test_mmc_read_sends_hex_and_accepts_the_real_reply():
+    """Spec 003, research R1: U-Boot reads all numbers as hex."""
+    console = FakeConsole(replies={"mmc read 0 0x2000000 0x19000 0x8000": READ_OK})
+    _client(console).mmc_read(0x2000000, 102400, 32768)
+
+
+@pytest.mark.parametrize("reply", [
+    b"",
+    READ_OK.replace(b"32768 blocks read: OK", b"100 blocks read: ERROR"),
+    READ_OK.replace(b"32768 blocks read: OK", b"100 blocks read: OK"),
+    READ_OK.replace(b"# 102400", b"# 102401"),
+    READ_OK.replace(b"count 32768", b"count 32767"),
+    READ_OK.replace(b"dev # 0", b"dev # 1"),
+    READ_OK.replace(b"read", b"written"),
+], ids=["silent", "error", "short", "other-block", "other-count", "other-device", "not-a-read"])
+def test_mmc_read_failure_is_an_error(reply):
+    console = FakeConsole(replies={"*": reply})
+    with pytest.raises(utils.HiburnError, match="102400"):
+        _client(console).mmc_read(0x2000000, 102400, 32768)
+
+
+CRC_OK = b"CRC32 for 02000000 ... 02ffffff ==> 86175ebf\r\n"
+
+
+def test_crc32_accepts_the_real_reply():
+    console = FakeConsole(replies={"crc32 0x2000000 0x1000000": CRC_OK})
+    assert _client(console).crc32(0x2000000, 0x1000000) == 0x86175EBF
+
+
+@pytest.mark.parametrize("reply", [
+    b"", CRC_OK.replace(b"02000000", b"03000000"), CRC_OK.replace(b"02ffffff", b"02fffffe"),
+    CRC_OK.replace(b"86175ebf", b"86175eb"),
+], ids=["silent", "other-start", "other-end", "cut"])
+def test_crc32_unexpected_reply_is_an_error(reply):
+    console = FakeConsole(replies={"*": reply})
+    with pytest.raises(utils.HiburnError, match="checksum"):
+        _client(console).crc32(0x2000000, 0x1000000)
+
+
+def test_cli_garbled_echo_has_no_traceback(monkeypatch, capsys):
+    """Spec 003, contracts/cli.md: every failure is a message and exit code 1."""
+    console = FakeConsole(on_ctrl_c=ANSWER)
+    send = console.write
+
+    def write(data):
+        send(data)
+        if data != CTRL_C:
+            console.script.append(b"prinxenv\r\n" + PROMPT)
+    console.write = write
+    with pytest.raises(SystemExit) as error:
+        _run_cli(monkeypatch, console, "--no-fetch", "printenv")
+    assert error.value.code == 1
+    assert "prinxenv" in capsys.readouterr().err

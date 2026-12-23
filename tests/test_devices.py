@@ -8,7 +8,7 @@ import pytest
 import hiburn_app
 from hiburn import config, devices, utils
 from hiburn.u_boot_client import CTRL_C, UBootClient
-from fakes import BOX_MMCINFO, FakeBox, FakeConsole
+from fakes import FakeConsole, FakeBox, small_box
 from test_console import ANSWER, ENV, INTERRUPTED, UNTIL_AUTOBOOT, _run_cli
 
 BOX = ("--device", "hi3798mv100")
@@ -325,9 +325,13 @@ BOX_ACTIONS = {
     "boot": ["--uimage", "{image}", "--rootfs", "{image}"],
     "boot --ymodem": ["--uimage", "{image}", "--rootfs", "{image}", "--ymodem"],
     "partitions": [],
+    "backup": ["--dir", "{tmp}/backup"],
 }
 RAM_COMMANDS = {"printenv", "setenv", "ping", "tftp", "loady", "bootm"}
-ALLOWED_COMMANDS = {"partitions": {"printenv", "mmcinfo"}}  # RAM_COMMANDS for all others
+ALLOWED_COMMANDS = {  # RAM_COMMANDS for all others
+    "partitions": {"printenv", "mmcinfo"},
+    "backup": {"printenv", "mmcinfo", "setenv", "mmc read", "crc32", "tftp"},
+}
 
 
 @pytest.mark.parametrize("name", BOX_ACTIONS)
@@ -336,12 +340,16 @@ def test_box_actions_send_only_ram_commands(monkeypatch, tftp, image, tmp_path, 
     monkeypatch.setattr("hiburn.ymodem.YModem.transmit", lambda *args, **kwargs: None)
     ready = b"## Ready for binary (ymodem) download\r\n"
     console = _console(**{"ping 192.168.10.2": b"host 192.168.10.2 is alive\r\n",
-                          "loady 0x1ffe0000": ready, "loady 0x1fff0000": ready,
-                          "mmcinfo 0": BOX_MMCINFO, "printenv": FakeBox()._do_printenv([], None).encode()})
+                          "loady 0x1ffe0000": ready, "loady 0x1fff0000": ready})
+    if name in ALLOWED_COMMANDS:
+        console = small_box()
+        monkeypatch.setattr(utils, "TftpContext", console.tftp_server())
     options = [option.format(tmp=tmp_path, image=image) for option in BOX_ACTIONS[name]]
     _run_cli(monkeypatch, console, *BOX, "--no-fetch", name.split()[0], *options)
 
-    sent = [line.split()[0] for line in _commands(console)]
+    sent = [FakeBox._name(line) for line in _commands(console)]
+    # a third argument would make crc32 write to memory
+    assert all(len(line.split()) == 3 for line in _commands(console) if line.startswith("crc32"))
     assert sent, "the action did nothing"
     assert set(sent) <= ALLOWED_COMMANDS.get(name, RAM_COMMANDS)
     assert not any(";" in line for line in _commands(console)), "a second command could hide after ';'"
@@ -352,7 +360,8 @@ def test_every_box_action_is_covered_above(capsys, monkeypatch):
         _run_cli(monkeypatch, FakeConsole(), "--help")
     listed = capsys.readouterr().out.split("Action:")[1].split("{")[1].split("}")[0].split(",")
     refused = {"download_sf", "upload_y"}  # test_box_refuses_unsupported_actions
-    assert set(listed) == {name.split()[0] for name in BOX_ACTIONS} | refused
+    offline = {"verify_backup"}  # test_verify_backup_works_without_the_box
+    assert set(listed) == {name.split()[0] for name in BOX_ACTIONS} | refused | offline
 
 
 # --- listing partitions (spec 003, Story 1) ---------------------------------------
