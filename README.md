@@ -13,6 +13,7 @@
 - [About](#about)
 - [Installation](#installation)
 - [Usage](#usage)
+- [Hi3798MV100 set-top boxes](#hi3798mv100)
 - [Development](#development)
 - [Releasing](#releasing)
 
@@ -48,41 +49,59 @@ Call the environment's binary directly, so root doesn't need uv:
 foo@bar:~/hiburn$ sudo .venv/bin/hiburn --serial /dev/ttyCAM1:115200 boot --uimage uImage --rootfs rootfs.squashfs
 ```
 
+**Without root:** `printenv`, `ping` and `boot --ymodem` only need the serial port. Join the group that
+owns it, then log out and back in:
+```console
+foo@bar:~$ sudo usermod -aG dialout $USER
+```
+
 ## :hammer: Usage <a name="usage"></a>
 
 The actual description of capabilities and options you may get via `hiburn --help` (or `./hiburn_app.py --help`):
 
 ```console
 foo@bar:~/hiburn$ ./hiburn_app.py --help
-usage: hiburn_app.py [-h] [--verbose] (--serial V | --serial-over-telnet V)
-                     [--no-fetch] [--reset-cmd RESET_CMD]
-                     [--net-device_ip V] [--net-host_ip_mask V]
-                     [--mem-start_addr V] [--mem-alignment V]
-                     [--mem-linux_size V] [--mem-uboot_size V]
-                     [--linux_console V]
-                     {printenv,ping,download,upload,boot} ...
+usage: hiburn_app.py [-h] [--verbose] (--serial V | --serial-over-telnet V) [--no-fetch]
+                     [--reset-cmd RESET_CMD] [--prompt TEXT] [--console-timeout SECONDS]
+                     [--device {camera,hi3798mv100}] [--config PATH] [--net-device_ip V]
+                     [--net-host_ip_mask V] [--mem-start_addr V] [--mem-alignment V]
+                     [--mem-linux_size V] [--mem-uboot_size V] [--linux_console V]
+                     {printenv,ping,download,download_sf,upload,upload_y,boot} ...
 
-optional arguments:
-  -h, --help                Show this help message and exit
-  --verbose, -v             Print debug output
-  --serial V                Serial port 'port[:baudrate[:DPS]]'
-  --serial-over-telnet V    Serial-over-telnet endpoint '[host:]port'
-  --no-fetch, -n            Assume U-Boot's console is already fetched
-  --reset-cmd RESET_CMD     Shell command to reset device's power
-  --net-device_ip V         Target IP address, default: 192.168.10.101
-  --net-host_ip_mask V      Host IP address and mask's length, default: 192.168.10.2/24
-  --mem-start_addr V        RAM start address, default: 0x80000000
-  --mem-alignment V         RAM alignment for uploading, default: 64K
-  --mem-linux_size V        Amount of RAM for Linux, default: 256M
-  --mem-uboot_size V        , default: 512K
-  --linux_console V         Linux load console, default: ttyAMA0,115200
+options:
+  -h, --help            show this help message and exit
+  --verbose, -v         Print debug output
+  --serial V            Serial port 'port[:baudrate[:DPS]]'
+  --serial-over-telnet V
+                        Serial-over-telnet endpoint '[host:]port'
+  --no-fetch, -n        Assume U-Boot's console is already fetched
+  --reset-cmd RESET_CMD
+                        Shell command to reset device's power
+  --prompt TEXT         Extra U-Boot console prompt to recognise, may be repeated, default: built-
+                        in prompts only
+  --console-timeout SECONDS
+                        Time limit for reaching U-Boot's console, default: 60
+  --device {camera,hi3798mv100}
+                        Target device, sets memory and boot defaults (the ones shown below are for
+                        camera). Always name it with --no-fetch: the device can't be recognised
+                        then, default: camera
+  --config, -C PATH     Config path
+  --net-device_ip V     Target IP address, default: 192.168.10.101
+  --net-host_ip_mask V  Host IP address and mask's length, default: 192.168.10.2/24
+  --mem-start_addr V    RAM start address, default: 0x80000000
+  --mem-alignment V     RAM alignment for uploading, default: 64K
+  --mem-linux_size V    Amount of RAM for Linux, default: 256M
+  --mem-uboot_size V    , default: 512K
+  --linux_console V     Linux load console, default: ttyAMA0,115200
 
 Action:
-  {printenv,ping,download,upload,boot}
+  {printenv,ping,download,download_sf,upload,upload_y,boot}
     printenv            Print U-Boot environment variables
     ping                Configure network on device and ping host
     download            Download data from device's RAM via TFTP
+    download_sf         Download data from device's SPI flasg via TFTP
     upload              Upload data to device's RAM via TFTP
+    upload_y            Upload data to device's RAM via serial (ymodem)
     boot                Upload Kernel and RootFS images into device's RAM and boot it
 ```
 
@@ -98,7 +117,52 @@ foo@bar:~/hiburn$ ./hiburn_app.py --serial /dev/ttyCAM1:115200 --net-device_ip 1
 - Since U-Boot usually connects to default TFTP server's port (69) you will need to be a root (or find some workaround like `authbind`). Another option is ```--ymodem```-mode for uploading via serial port.
 - Existing commands write into your device's RAM only; its flash stays pristine. So the device won't turn into a brick if something goes wrong - just reset it.
 
+- HiBurn stops with an error and exit status 1 if it can't reach U-Boot's console within `--console-timeout` seconds. If the error shows your board's own prompt, pass it with `--prompt 'myboard #'`.
+- With `--no-fetch` the device must already be at U-Boot's prompt, as it is after any action except `boot`.
+
 *The tool is written on Python and it should be easy to check sources and fix/modify it for your needs :smirk:*
+
+## :tv: Hi3798MV100 set-top boxes <a name="hi3798mv100"></a>
+
+HiBurn also supports Hi3798MV100 boxes with 1 GB of RAM, eMMC and the vendor's *Fastboot 3.3.0*
+(a U-Boot variant, not Android's fastboot). Pass `--device hi3798mv100`:
+
+```console
+foo@bar:~/hiburn$ uv run hiburn --serial /dev/ttyUSB0:115200 --device hi3798mv100 printenv
+```
+
+| Action | `camera` (default) | `hi3798mv100` |
+|--------|--------------------|---------------|
+| `printenv`, `ping`, `download` | yes | yes |
+| `upload` | yes | yes, only to addresses from `0x01000000` up to `0x3e000000` |
+| `boot` | yes | yes, same limits. **Not tested on a real box yet** |
+| `download_sf` | yes | no, the box has no SPI flash |
+| `upload_y` | unfinished | no |
+
+- Always pass `--device` together with `--no-fetch`. Without a startup log HiBurn can't notice that the
+  wrong device is selected.
+- HiBurn never writes to the box's eMMC, so a power cycle brings the original system back. A system
+  you start with `boot` can still write to it.
+- `boot` needs a kernel and root filesystem built for Hi3798MV100. HiBurn doesn't check the load
+  address stored in the uImage; the box's own kernel uses `0x02000000`.
+
+**Network setup for `ping`, `upload`, `download` and `boot`.** Connect the box's Ethernet port to the
+computer. The box drops the link between commands, which makes NetworkManager remove the address, so
+take the port out of its control (replace `eth0` with your port from `ip -br link`):
+
+```console
+foo@bar:~$ sudo nmcli device set eth0 managed no
+foo@bar:~$ sudo ip link set eth0 up
+foo@bar:~$ sudo ip addr replace 192.168.10.2/24 dev eth0
+```
+
+If HiBurn says that port 69 is in use, stop the other TFTP server, for example with
+`sudo systemctl stop tftpd-hpa`. To undo the network change:
+
+```console
+foo@bar:~$ sudo ip addr del 192.168.10.2/24 dev eth0
+foo@bar:~$ sudo nmcli device set eth0 managed yes
+```
 
 ## :wrench: Development <a name="development"></a>
 
