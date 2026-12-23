@@ -1,5 +1,12 @@
+import errno
 import logging
 import os
+
+
+# -------------------------------------------------------------------------------------------------
+class HiburnError(Exception):
+    """ Expected failure: its message is shown to the user without a traceback
+    """
 
 
 # -------------------------------------------------------------------------------------------------
@@ -82,12 +89,33 @@ TFTP_SERVER_DEFAULT_PORT = 69
 
 
 class TftpContext:
-    """ Context manager for TFTP server
+    """ Context manager for TFTP server, which is already listening when the context is entered
     """
 
     def __enter__(self):
         self.thread.start()
+        while not self.server.is_running.wait(0.01):
+            if not self.thread.is_alive():
+                raise HiburnError(self._explain_error())
         return self
+
+    def _explain_error(self):
+        code = self.error.errno if isinstance(self.error, OSError) else None
+        if code == errno.EADDRINUSE:
+            reason = (
+                "port {} is already in use.\nStop the other TFTP server first, "
+                "for example: sudo systemctl stop tftpd-hpa".format(self.listen_port)
+            )
+        elif code == errno.EADDRNOTAVAIL:
+            reason = (
+                "this computer doesn't have the address {}.\nAssign it to the network port connected to "
+                "the device, or pass another one with --net-host_ip_mask".format(self.listen_ip)
+            )
+        elif code == errno.EACCES:
+            reason = "no permission to use port {}.\nRun hiburn with sudo".format(self.listen_port)
+        else:
+            reason = str(self.error)
+        return "Can't start the TFTP server: {}.".format(reason)
 
     def __exit__(self, *args, **kwargs):
         self.server.stop()
@@ -100,9 +128,17 @@ class TftpContext:
         logging.getLogger("tftpy").setLevel(logging.WARN)
 
         self.server = tftpy.TftpServer(root_dir)
+        self.listen_ip = listen_ip
+        self.listen_port = listen_port
+        self.error = None
 
         def run():
-            self.server.listen(listen_ip, listen_port)
+            try:
+                self.server.listen(listen_ip, listen_port)
+            except Exception as error:
+                if self.server.is_running.is_set():
+                    raise  # failed later, while serving
+                self.error = error
 
         self.thread = threading.Thread(target=run)
 

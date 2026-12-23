@@ -4,10 +4,12 @@ import argparse
 import json
 import os
 import subprocess
+import sys
 from hiburn.u_boot_client import UBootClient
 from hiburn.config import add_arguments_from_config_desc, get_config_from_args
 from hiburn import utils
 from hiburn import actions
+from hiburn import devices
 
 
 
@@ -39,7 +41,32 @@ def reset_power(cmd=None):
 
 
 # -------------------------------------------------------------------------------------------------
+def prompt_arg(val):
+    val = val.strip()
+    if not val:
+        raise argparse.ArgumentTypeError("prompt must not be empty")
+    return val
+
+
+# -------------------------------------------------------------------------------------------------
+def timeout_arg(val):
+    seconds = float(val)
+    if not seconds > 0:  # also rejects NaN
+        raise argparse.ArgumentTypeError("must be above 0")
+    return seconds
+
+
+# -------------------------------------------------------------------------------------------------
 def main():
+    try:
+        run()
+    except utils.HiburnError as error:
+        print("Error: {}".format(error), file=sys.stderr)
+        sys.exit(1)
+
+
+# -------------------------------------------------------------------------------------------------
+def run():
     parser = argparse.ArgumentParser()
     parser.add_argument("--verbose", "-v", action="store_true",
         help="Print debug output"
@@ -57,6 +84,17 @@ def main():
     parser.add_argument("--reset-cmd", type=str,
         help="Shell command to reset device's power"
     )
+    parser.add_argument("--prompt", type=prompt_arg, action="append", default=[], metavar="TEXT",
+        help="Extra U-Boot console prompt to recognise, may be repeated, default: built-in prompts only"
+    )
+    parser.add_argument("--console-timeout", type=timeout_arg, default=60, metavar="SECONDS",
+        help="Time limit for reaching U-Boot's console, default: 60"
+    )
+
+    parser.add_argument("--device", choices=tuple(devices.DEVICES), default=devices.DEFAULT_DEVICE,
+        help="Target device, sets memory and boot defaults (the ones shown below are for camera). "
+            "Always name it with --no-fetch: the device can't be recognised then, default: camera"
+    )
 
     add_arguments_from_config_desc(parser, DEFAULT_CONFIG_DESC)
     actions.add_actions(parser,
@@ -71,19 +109,31 @@ def main():
 
     args = parser.parse_args()
     logging.basicConfig(level=(logging.DEBUG if args.verbose else logging.INFO))
-    config = get_config_from_args(args, DEFAULT_CONFIG_DESC)
+    config = get_config_from_args(args, DEFAULT_CONFIG_DESC, devices.DEVICES[args.device]["config"])
+
+    action = getattr(args, "action", None)
+    if action is not None:
+        action(None, config, args.device).check(args)
 
     if args.serial is not None:
-        client = UBootClient.create_with_serial(**args.serial)
+        client = UBootClient.create_with_serial(extra_prompts=args.prompt, **args.serial)
     else:
-        client = UBootClient.create_with_serial_over_telnet(*args.serial_over_telnet)
+        client = UBootClient.create_with_serial_over_telnet(*args.serial_over_telnet, extra_prompts=args.prompt)
 
-    if not args.no_fetch:
+    if args.no_fetch:
+        client.check_console(args.console_timeout)
+    else:
         reset_power(args.reset_cmd)
-        client.fetch_console()
+        client.fetch_console(args.console_timeout)
 
-    if hasattr(args, "action"):
-        args.action(client, config, args)
+    if action is not None:
+        detected = devices.detect_device(client.startup_log)
+        if action.writes_memory and detected not in (None, args.device):
+            raise utils.HiburnError(
+                "This device is {0}, but settings for {1} are in use. "
+                "Retry with --device {0}.".format(detected, args.device)
+            )
+        action(client, config, args.device).run(args)
     else:
         print("Nothing to do here...")
 

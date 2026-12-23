@@ -49,7 +49,7 @@ def _update_config(dst, src, config_desc, path=""):
                 dst[key] = field_desc[1](new_val)  # perform conversion
             else:
                 dst[key] = type(field_desc)(new_val)
-            logging.debug("Set {}={} from config file".format(key, dst[key]))
+            logging.debug("Set {}={}".format(key, dst[key]))
 
 
 # -------------------------------------------------------------------------------------------------
@@ -72,8 +72,11 @@ def add_arguments_from_config_desc(parser, config_desc, read_from_file=False):
 
 
 # -------------------------------------------------------------------------------------------------
-def get_config_from_args(args, config_desc):
+def get_config_from_args(args, config_desc, device_config=None):
+    """ Precedence, from lowest: defaults, device's config, user's config file, command line
+    """
     config = _create_config_from_desc(config_desc)
+    _update_config(config, device_config or {}, config_desc)
 
     if args.config is not None:
         logging.debug("Update default config by user's one '{}'".format(args.config))
