@@ -1,4 +1,4 @@
-"""Device profiles and safe memory access (spec 002: Story 3). Written test-first (Constitution IV)."""
+"""Device profiles and safe memory access (spec 002: Stories 3 and 4). Written test-first (Constitution IV)."""
 import argparse
 import json
 from pathlib import Path
@@ -225,3 +225,73 @@ def test_help_explains_device(monkeypatch, capsys):
     text = "".join(capsys.readouterr().out.split())  # argparse may wrap anywhere, even inside options
     assert "--device" in text and "hi3798mv100" in text and "default:camera" in text
     assert "with--no-fetch" in text
+
+
+# --- Story 4: boot ----------------------------------------------------------------
+
+IP_ARG = "ip=192.168.10.101:192.168.10.2:192.168.10.2:255.255.255.0:camera1::off:192.168.10.2:: "
+
+
+def _boot(monkeypatch, image, *options, device=()):
+    console = _console()
+    _run_cli(monkeypatch, console, *device, "--no-fetch", "boot", "--uimage", image, "--rootfs", image,
+             *options)
+    return _commands(console)
+
+
+def test_camera_boot_unchanged(monkeypatch, tftp, image):
+    """FR-014 (characterization, written before `boot` was changed)."""
+    commands = _boot(monkeypatch, image)
+    assert [c.split()[1] for c in commands if c.startswith("tftp")] == ["0x8ffe0000", "0x8fff0000"]
+    assert commands[-2:] == [
+        "setenv bootargs mem=268435456 console=ttyAMA0,115200 " + IP_ARG +
+        "mtdparts=hi_sfc:512k(boot) root=/dev/ram0 ro initrd=0x8fff0000,4096",
+        "bootm 0x8ffe0000"]
+
+
+def test_box_boot(monkeypatch, tftp, image):
+    """FR-011: the box's own memory and console, and no camera flash layout."""
+    commands = _boot(monkeypatch, image, device=BOX)
+    assert [c.split()[1] for c in commands if c.startswith("tftp")] == ["0x1ffe0000", "0x1fff0000"]
+    assert commands[-2:] == [
+        "setenv bootargs mem=536870912 console=ttyAMA0,115200 " + IP_ARG +
+        "root=/dev/ram0 ro initrd=0x1fff0000,4096",
+        "bootm 0x1ffe0000"]
+
+
+def test_box_boot_at_a_chosen_address(monkeypatch, tftp, image):
+    commands = _boot(monkeypatch, image, "--upload-addr", "0x01000000", device=BOX)
+    assert [c.split()[1] for c in commands if c.startswith("tftp")] == ["0x1000000", "0x1010000"]
+
+
+@pytest.mark.parametrize("transfer", [(), ("--ymodem",)], ids=["tftp", "ymodem"])
+@pytest.mark.parametrize("options", [
+    ("--upload-addr", "0x00C00000"),
+    ("--upload-addr", "0x3DFF0000"),
+    ("--upload-addr", "0x82000000"),
+    ("--initrd-size", "500M"),
+    ("--upload-addr", "0x3D000000", "--initrd-size", "16M"),
+], ids=["over-u-boot", "rootfs-past-end", "camera-address", "too-big", "initrd-past-end"])
+def test_box_boot_refuses_unsafe_places(monkeypatch, capsys, tftp, image, options, transfer):
+    """FR-009: refused before asking for a power cycle, nothing sent."""
+    monkeypatch.setattr(hiburn_app, "reset_power", lambda cmd: pytest.fail("asked to power cycle"))
+    console = _console()
+    with pytest.raises(SystemExit) as error:
+        _run_cli(monkeypatch, console, *BOX, "boot", "--uimage", image, "--rootfs", image,
+                 *options, *transfer)
+    assert error.value.code == 1
+    assert "Refused to write" in capsys.readouterr().err
+    assert console.writes == [] and tftp == []
+
+
+def test_box_boot_checks_the_file_even_if_initrd_size_is_smaller(monkeypatch, capsys, tftp, image, tmp_path):
+    """The whole file is uploaded, whatever size the kernel is told: here it ends 1 byte too far."""
+    rootfs = tmp_path / "rootfs.img"
+    rootfs.write_bytes(b"x" * 0x10001)
+    console = _console()
+    with pytest.raises(SystemExit) as error:
+        _run_cli(monkeypatch, console, *BOX, "--no-fetch", "boot", "--uimage", image,
+                 "--rootfs", str(rootfs), "--upload-addr", "0x3DFE0000", "--initrd-size", "1")
+    assert error.value.code == 1
+    assert "rootfs.img (65537 bytes) at 0x3dff0000" in capsys.readouterr().err
+    assert console.writes == []
