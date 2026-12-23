@@ -1,6 +1,7 @@
 import logging
 import ipaddress
 import os
+from . import emmc
 from . import utils
 from . import ymodem
 from .devices import DEFAULT_DEVICE, DEVICES, check_writes
@@ -57,6 +58,19 @@ class Action:
             with open(fname, "rb") as f:
                 data = f.read()
             self.client.loady(addr, data)
+
+
+class EmmcAction(Action):
+    """ Base for actions that work with eMMC partitions
+    """
+    def check(self, args):
+        if DEVICES[self.device]["emmc"] is None:
+            raise HiburnError("{} works only with devices that have eMMC, not with {}. Name yours with --device.".format(
+                type(self).__name__, self.device
+            ))
+
+    def get_partitions(self):
+        return emmc.parse_layout(self.client.printenv(), self.client.mmc_info(), self.device)
 
 
 def add_actions(parser, *actions):
@@ -287,3 +301,21 @@ class upload_y(Action):
 
     def run(self, args):
         self.client.loady(b"bla bla bla!")
+
+
+# -------------------------------------------------------------------------------------------------
+class partitions(EmmcAction):
+    """ List partitions of device's eMMC
+    """
+    def run(self, args):
+        row = "{:<14}{:>12}{:>12}  {}"
+        print(row.format("name", "offset", "size", "notes").rstrip())
+        for partition in self.get_partitions():
+            notes = []
+            if partition.protected:
+                notes.append("never written")
+            if not partition.in_default_backup:
+                notes.append("not in default backup")
+            print(row.format(
+                partition.name, emmc.format_size(partition.offset), emmc.format_size(partition.size), ", ".join(notes)
+            ).rstrip())

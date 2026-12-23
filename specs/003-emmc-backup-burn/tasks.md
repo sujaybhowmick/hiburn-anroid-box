@@ -16,14 +16,14 @@ in `specs/003-emmc-backup-burn/test-evidence.md` that they fail because the beha
 
 ## Phase 1: Setup
 
-- [ ] T001 Run `make test` on the unchanged branch and record the result as the baseline in `specs/003-emmc-backup-burn/test-evidence.md`
+- [X] T001 Run `make test` on the unchanged branch and record the result as the baseline in `specs/003-emmc-backup-burn/test-evidence.md`
 
 ---
 
 ## Phase 2: Foundational (blocks all stories)
 
-- [ ] T002 Add `FakeBox` to `tests/fakes.py`, based on `FakeConsole`: sparse memory and eMMC contents; `printenv`, `setenv`, `mmcinfo`, `mmc read`, `mmc write`, `crc32`, `mw.l` and `tftp` replying exactly as in research.md "Output of the real box"; hexadecimal input and decimal output (R1); a record of all commands. It can be told to fail: read or write `ERROR`, no reply, garbled echo, changed data in memory, silent write failure
-- [ ] T003 Add a TFTP stand-in for `FakeBox` to `tests/fakes.py` that moves real bytes between files and its memory, and can fail at a chosen piece
+- [X] T002 Add `FakeBox` to `tests/fakes.py`, based on `FakeConsole`: sparse memory and eMMC contents; `printenv`, `setenv`, `mmcinfo`, `mmc read`, `mmc write`, `crc32`, `mw.l` and `tftp` replying exactly as in research.md "Output of the real box"; hexadecimal input and decimal output (R1); a record of all commands. It can be told to fail: read or write `ERROR`, no reply, garbled echo, changed data in memory, silent write failure
+- [X] T003 Add a TFTP stand-in for `FakeBox` to `tests/fakes.py` that moves real bytes between files and its memory, and can fail at a chosen piece
 
 **Checkpoint**: Existing tests still pass
 
@@ -37,19 +37,19 @@ in `specs/003-emmc-backup-burn/test-evidence.md` that they fail because the beha
 
 ### Tests for User Story 1
 
-- [ ] T004 [P] [US1] Tests in `tests/test_emmc.py` for layout parsing: the 22 partitions of the recorded layout, `kernel` at 150 MiB, `sdcard` of 4408 MiB; and refusal of layouts that are missing, malformed, past the capacity, have repeated names, names with `/` or `..`, a size-less partition that isn't last, or no `private` (FR-001, FR-002)
-- [ ] T005 [P] [US1] Tests in `tests/test_console.py` for `UBootClient.mmc_info`: the capacity from the real output, and an error if there is none
-- [ ] T006 [P] [US1] Tests in `tests/test_devices.py`: `partitions` prints the table and marks protected ones; it is refused for `camera` before connecting (FR-019)
-- [ ] T007 [US1] Run T004-T006, confirm that they fail for the expected reason, and record it in `specs/003-emmc-backup-burn/test-evidence.md`
+- [X] T004 [P] [US1] Tests in `tests/test_emmc.py` for layout parsing: the 22 partitions of the recorded layout, `kernel` at 150 MiB, `sdcard` of 4408 MiB; and refusal of layouts that are missing, malformed, past the capacity, have repeated names, names with `/` or `..`, a size-less partition that isn't last, or no `private` (FR-001, FR-002)
+- [X] T005 [P] [US1] Tests in `tests/test_console.py` for `UBootClient.mmc_info`: the capacity from the real output, and an error if there is none
+- [X] T006 [P] [US1] Tests in `tests/test_devices.py`: `partitions` prints the table and marks protected ones; it is refused for `camera` before connecting (FR-019)
+- [X] T007 [US1] Run T004-T006, confirm that they fail for the expected reason, and record it in `specs/003-emmc-backup-burn/test-evidence.md`
 
 ### Implementation for User Story 1
 
-- [ ] T008 [US1] Add the eMMC part of the profiles to `hiburn/devices.py`, following `data-model.md` `Device profile.emmc`, `Device profile.emmc.protected` and `Device profile.emmc.not_in_default_backup`
-- [ ] T009 [P] [US1] Add `mmc_info` to `hiburn/u_boot_client.py`
-- [ ] T010 [US1] Create `hiburn/emmc.py` with layout parsing that enforces `data-model.md` `Partition.name`, `Partition.offset`, `Partition.size` and its layout rules, and sets `Partition.protected` and `Partition.in_default_backup`
-- [ ] T011 [US1] Add the `partitions` action to `hiburn/actions.py`, with a shared check that refuses devices without `emmc`, and register it in `hiburn_app.py`
-- [ ] T012 [US1] Run `make test` (targets in `Makefile`); all pass
-- [ ] T013 [US1] HARDWARE: Run H1 of `specs/003-emmc-backup-burn/quickstart.md` and record the result in `specs/003-emmc-backup-burn/research.md` (SC-001)
+- [X] T008 [US1] Add the eMMC part of the profiles to `hiburn/devices.py`, following `data-model.md` `Device profile.emmc`, `Device profile.emmc.protected` and `Device profile.emmc.not_in_default_backup`
+- [X] T009 [P] [US1] Add `mmc_info` to `hiburn/u_boot_client.py`
+- [X] T010 [US1] Create `hiburn/emmc.py` with layout parsing that enforces `data-model.md` `Partition.name`, `Partition.offset`, `Partition.size` and its layout rules, and sets `Partition.protected` and `Partition.in_default_backup`
+- [X] T011 [US1] Add the `partitions` action to `hiburn/actions.py`, with a shared check that refuses devices without `emmc`, and register it in `hiburn_app.py`
+- [X] T012 [US1] Run `make test` (targets in `Makefile`); all pass
+- [X] T013 [US1] HARDWARE: Run H1 of `specs/003-emmc-backup-burn/quickstart.md` and record the result in `specs/003-emmc-backup-burn/research.md` (SC-001)
 
 **Checkpoint**: The partition map is proven on the real box
 

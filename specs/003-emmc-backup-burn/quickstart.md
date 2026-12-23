@@ -16,7 +16,7 @@ H="sudo .venv/bin/hiburn --device hi3798mv100 --serial /dev/ttyUSB0:115200"
 
 ## After Stories 1 and 2 (only reads)
 
-- **H1**: `$H partitions` lists 22 partitions; `kernel` is at 150 MiB, 40 MiB long (SC-001).
+- **H1** (passed 2026-12-23): `$H partitions` lists 22 partitions; `kernel` is at 150 MiB, 40 MiB long (SC-001).
 - **H2**: Back up `logobak` to 5 folders; `sha256sum` is the same for all (SC-002).
 - **H3**: `$H backup --dir DIR`, then `verify_backup`. Record the time (SC-003). Copy DIR elsewhere.
 

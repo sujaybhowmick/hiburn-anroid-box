@@ -237,6 +237,18 @@ class UBootClient:
         self.write_command("sf read {:#x} {:#x}".format(dst_addr, flash_offset, size))
         return self.read_response(limit=SF_READ_TIMEOUT)
 
+    def mmc_info(self):
+        """ Return capacity of eMMC in bytes
+        """
+        self.write_command("mmcinfo 0")
+        info = dict(line.split(": ", 1) for line in self.read_response() if ": " in line)
+        capacity = info.get("Capacity", "").strip()
+        if not capacity.isdecimal() or int(capacity) == 0:
+            raise HiburnError("The device doesn't report the capacity of its eMMC.")
+        if info.get("Rd Block Len", "").strip() != "512":
+            raise HiburnError("The device's eMMC doesn't use blocks of 512 bytes.")
+        return int(capacity)
+
     def loady(self, addr, data, long=True):
         self.write_command("loady {:#x}".format(addr))
         self._check_known_command(self._readline())

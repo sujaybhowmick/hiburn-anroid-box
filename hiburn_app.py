@@ -104,7 +104,8 @@ def run():
         actions.download_sf,
         actions.upload,
         actions.upload_y,
-        actions.boot
+        actions.boot,
+        actions.partitions
     )
 
     args = parser.parse_args()

@@ -113,6 +113,11 @@ CRC32 for 02000000 ... 02ffffff ==> 86175ebf
 
 The capacity is exactly 7456 MiB, so `sdcard` is 4408 MiB.
 
+## Hardware results
+
+**H1, 2026-12-23: passed (SC-001, T013).** The user ran `partitions` on the box. All 22 partitions have the
+expected names, positions and sizes, identical to the layout in the startup log and in the tests.
+
 ## Commands that must never be sent
 
 `otp_burntoecurechipset`, `otpwrite` and `otp_setstbprivdata` change the chip **permanently**, and no backup

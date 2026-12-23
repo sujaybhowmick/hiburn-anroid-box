@@ -6,6 +6,9 @@ Fields:
     write_alignment addresses to write to must be a multiple of it, checked together with write_window
     mtdparts        flash layout passed to the kernel by `boot`, None - nothing to pass
     has_spi_flash   whether `download_sf` makes sense
+    emmc            None - actions for eMMC partitions are refused, otherwise:
+        protected               partitions that must never be written: without them the device can't be recovered
+        not_in_default_backup   partitions that are backed up only when named
     chip_pattern    how to recognise the device in U-Boot's startup output, None - can't be recognised
 """
 import re
@@ -21,6 +24,7 @@ DEVICES = {
         "write_alignment": None,
         "mtdparts": "hi_sfc:512k(boot)",
         "has_spi_flash": True,
+        "emmc": None,
         "chip_pattern": None,
     },
     # Set-top box: 1 GB of RAM from address 0, eMMC. U-Boot itself runs at 0x00c00000; what is above
@@ -34,6 +38,10 @@ DEVICES = {
         "write_alignment": 64,  # CPU cache line; U-Boot itself loads the kernel to 0x01ffbfc0
         "mtdparts": None,
         "has_spi_flash": False,
+        "emmc": {
+            "protected": ("fastboot", "bootargs", "deviceinfo", "private"),
+            "not_in_default_backup": ("userdata", "cache", "sdcard"),
+        },
         "chip_pattern": r"CPU:\s+Hi3798Mv100",
     },
 }
