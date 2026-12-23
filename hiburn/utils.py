@@ -1,6 +1,7 @@
 import errno
 import logging
 import os
+import re
 
 
 # -------------------------------------------------------------------------------------------------
@@ -144,6 +145,19 @@ class TftpContext:
 
 
 # -------------------------------------------------------------------------------------------------
+def check_received(filename, size, response):
+    """ Make sure U-Boot's reply to `tftp` confirms that it has received the whole file
+    """
+    received = [int(n) for n in re.findall(r"Bytes transferred = (\d+)", "\n".join(response))]
+    if received[-1:] != [size]:
+        raise HiburnError("Upload of {} ({} bytes) failed: the device {}.{}".format(
+            filename, size,
+            "received {} bytes".format(received[-1]) if received else "didn't confirm it",
+            "".join("\n  " + line for line in response[-10:] if line.strip())
+        ))
+
+
+# -------------------------------------------------------------------------------------------------
 def upload_files_via_tftp(u_boot_client, files_and_addrs, listen_ip, listen_port=TFTP_SERVER_DEFAULT_PORT):
     import tempfile
     import shutil
@@ -156,7 +170,7 @@ def upload_files_via_tftp(u_boot_client, files_and_addrs, listen_ip, listen_port
                 tmp_filename = os.path.join(tmpdir, str(num))
                 num += 1
                 shutil.copyfile(filename, tmp_filename)
-                u_boot_client.tftp(addr, tmp_filename)
+                check_received(filename, os.path.getsize(tmp_filename), u_boot_client.tftp(addr, tmp_filename))
 
 
 # -------------------------------------------------------------------------------------------------
@@ -166,10 +180,18 @@ def download_files_via_tftp(uboot, files_addrs_sizes, listen_ip, listen_port=TFT
 
     with tempfile.TemporaryDirectory() as tmpdir:
         num = 0
+        received = []
         with TftpContext(tmpdir, listen_ip=listen_ip, listen_port=listen_port):
             for filename, addr, size in files_addrs_sizes:
                 logging.info("Download {} bytes from {:#x} to '{}' via TFTP".format(size, addr, filename))
                 tmp_filename = os.path.join(tmpdir, str(num))
                 num += 1
                 uboot.tftp(addr, tmp_filename, size)
-                shutil.copyfile(tmp_filename, filename)
+                received.append((tmp_filename, filename, size))
+
+        # The server is stopped now, so the files are complete
+        for tmp_filename, filename, size in received:
+            actual = os.path.getsize(tmp_filename) if os.path.exists(tmp_filename) else 0
+            if actual != size:
+                raise HiburnError("Download to {} failed: received {} of {} bytes.".format(filename, actual, size))
+            shutil.copyfile(tmp_filename, filename)

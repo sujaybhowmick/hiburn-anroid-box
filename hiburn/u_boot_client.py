@@ -16,6 +16,9 @@ DRAIN_QUIET_TIME = 0.3
 DRAIN_MAX_TIME = 3
 CHECK_CONSOLE_TIMEOUT = 5
 SHOWN_LOG_LINES = 10
+REPLY_TIMEOUT = 60
+SF_READ_TIMEOUT = 600  # it's silent while reading, and flash may be big and slow
+TRANSFER_PROGRESS = b"#"
 OS_SHELL_PROMPT = re.compile(r"(^|\||\^C)[\w.-]+@[\w.-]+:\S*\s*[#$]")  # e.g. "130|root@Hi3798MV100:/ #"
 
 
@@ -38,6 +41,7 @@ class UBootClient:
         self.s.timeout = READ_TIMEOUT
         self.prompts = tuple(prompts) + tuple(extra_prompts)
         self.clock = clock or time.monotonic
+        self.last_command = None
         self.startup_log = []  # lines received while waiting for the console
         logging.debug("UBootClient for {} constructed".format(self.s))
 
@@ -135,6 +139,7 @@ class UBootClient:
                 quiet_since = self.clock()
 
     def write_command(self, cmd):
+        self.last_command = cmd
         self._write(cmd + "\n")
         echoed = self._readline()
         if not echoed.endswith(cmd):
@@ -145,27 +150,55 @@ class UBootClient:
         if line.startswith("Unknown command '"):
             raise HiburnError("The device's U-Boot can't do this: {}".format(line))
 
-    def read_response(self, timeout=None, raw=False):
-        """ Read lines from serial port till prompt line is received or timeout exceeded
+    def read_response(self, timeout=None, limit=REPLY_TIMEOUT, is_transfer=False):
+        """ Read lines from serial port till prompt line is received, or till there is no output for
+        `timeout` seconds if it's given.
+        Without `timeout` it's an error if U-Boot doesn't finish in `limit` seconds. For a transfer they are
+        counted from the last progress mark, so it may take as long as it needs.
         """
-
-        response = []
         if timeout is not None:
             logging.debug("Read response with timeout={}...".format(timeout))
             self.s.timeout = timeout
-        
-        while True:
-            line = self._readline(raw=True)
-            if (not line) and (timeout is not None):
-                break  # readline timeout exceeded
-            line = bytes_to_string(line)
-            if line.strip() in self.prompts:
-                break  # prompt line is received
-            self._check_known_command(line)
-            response.append(line)
 
-        self.s.timeout = READ_TIMEOUT  # restore original timeout
+        response = []
+        pending = b""  # the prompt and progress marks have no line ending
+        deadline = self.clock() + limit
+        try:
+            while True:
+                chunk = self._readline(raw=True)
+                if (not chunk) and (timeout is not None):
+                    break  # readline timeout exceeded
+                pending += chunk
+                line = bytes_to_string(pending)
+                if line.strip() in self.prompts:
+                    pending = b""
+                    break  # prompt line is received
+                if pending.endswith(LF):
+                    self._check_known_command(line)
+                    response.append(line)
+                    pending = b""
+                    if is_transfer and line.strip().startswith("TFTP error:"):
+                        self._stop_command("failed", response)  # U-Boot would start again forever
+                if is_transfer and TRANSFER_PROGRESS in chunk:
+                    deadline = self.clock() + limit
+                if timeout is None and self.clock() >= deadline:
+                    self._stop_command(
+                        "made no progress" if is_transfer else "didn't finish", response + [bytes_to_string(pending)],
+                        " in {:g} seconds".format(limit)
+                    )
+        finally:
+            self.s.timeout = READ_TIMEOUT  # restore original timeout
+        if pending:
+            response.append(bytes_to_string(pending))
         return response
+
+    def _stop_command(self, problem, lines, details=""):
+        self._write(CTRL_C)  # leave the device at its prompt
+        lines = [line for line in lines if line.strip()][-SHOWN_LOG_LINES:]
+        raise HiburnError("U-Boot's command '{}' {}{}.{}".format(
+            self.last_command, problem, details,
+            "".join(["\nLast lines received:"] + ["\n  " + line for line in lines]) if lines else ""
+        ))
 
     # simple wraps for U-Boot commands are below
     def printenv(self):
@@ -188,7 +221,7 @@ class UBootClient:
             self.write_command("tftp {:#x} {}".format(addr, file_name))
         else:  # device -> host
             self.write_command("tftp {:#x} {} {:#x}".format(addr, file_name, size))
-        return self.read_response()
+        return self.read_response(is_transfer=True)
 
     def bootm(self, uimage_addr, wait=True):
         self.write_command("bootm {:#x}".format(uimage_addr))
@@ -202,7 +235,7 @@ class UBootClient:
 
     def sf_read(self, dst_addr, flash_offset, size):
         self.write_command("sf read {:#x} {:#x}".format(dst_addr, flash_offset, size))
-        return self.read_response()
+        return self.read_response(limit=SF_READ_TIMEOUT)
 
     def loady(self, addr, data, long=True):
         self.write_command("loady {:#x}".format(addr))

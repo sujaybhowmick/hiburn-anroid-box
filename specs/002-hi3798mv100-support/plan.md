@@ -41,13 +41,13 @@ No unknowns block the design. Four facts await hardware confirmation (research.m
 
 | Principle | Status | Notes |
 |-----------|--------|-------|
-| I. Device Safety First | PASS | RAM only. Writes on the box are checked against a safe window first. Camera writes stay unchecked as today (FR-014); this existing gap is not widened |
+| I. Device Safety First | PASS | RAM only. Writes on the box are checked against a safe window first. Camera writes stay unchecked: see Complexity Tracking |
 | II. CLI-First Automation | PASS | Everything is an option; errors go to stderr with a non-zero status |
 | III. Transport Abstraction | PASS | Console logic stays in `UBootClient` and works for serial and telnet |
 | IV. Test-First | PASS | Tests come first in each story; hardware steps are already written in quickstart.md |
 | V. Simplicity | PASS | No new dependencies; profiles are plain dictionaries |
 
-**After design**: re-checked, still PASS. No complexity to justify.
+**After design**: re-checked, PASS with one recorded deviation (Complexity Tracking).
 
 ## Project Structure
 
@@ -106,3 +106,9 @@ constructed, not captured; mark it so until H1 supplies a real one. Do not commi
 | Interruption is disabled in this firmware | Stop after Story 2 and `--prompt`; use the H1 fallback to learn why |
 | Memory facts come from a related SDK | H2 must pass before the first upload |
 | Secure Boot rejects custom kernels | Story 4 is last and independent of the others |
+
+## Complexity Tracking
+
+| Violation | Why Needed | Simpler Alternative Rejected Because |
+|-----------|------------|-------------------------------------|
+| Principle I: writes to `camera` devices are not validated | `camera` stands for many boards whose RAM size and bootloader location are unknown, and existing commands must keep working (FR-014) | One window for all cameras would refuse valid addresses on some boards and allow unsafe ones on others. It needs a profile per board |

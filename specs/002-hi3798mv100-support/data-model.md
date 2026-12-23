@@ -12,6 +12,7 @@ HiBurn stores nothing. These are in-memory structures.
 | `config.mem.uboot_size` | `512K` | `512K` (unused) |
 | `config.linux_console` | `ttyAMA0,115200` | `ttyAMA0,115200` |
 | `write_window` | none (not checked, as today) | `0x01000000` to `0x3E000000`, end exclusive |
+| `write_alignment` | none (not checked, as today) | 64 bytes |
 | `mtdparts` | `hi_sfc:512k(boot)` | none |
 | `has_spi_flash` | yes | no |
 | `chip_pattern` | none | `CPU:\s+Hi3798Mv100`, ignoring case |
@@ -20,7 +21,7 @@ HiBurn stores nothing. These are in-memory structures.
 
 - Config precedence: defaults < profile < `--config` file < command-line options.
 - `write_window` is not a config value, so overriding `--mem-*` does not weaken the check.
-- For each write: `start >= window.start` and `start + size <= window.end`. Ranges in one action must
+- For each write: `start` is a multiple of `write_alignment`, `start >= window.start` and `start + size <= window.end`. Ranges in one action must
   not overlap. All ranges are checked before any command is sent.
 - For `boot`, the root filesystem range uses the larger of the file size and `--initrd-size`.
 

@@ -103,6 +103,7 @@ console, then power cycle and confirm that Android still starts.
 ### Edge Cases
 
 - Null or unreadable bytes at power-on must not be mistaken for a prompt or stop the attempt.
+- A command may print retry messages forever; that MUST NOT count as progress.
 - The prompt may arrive without a line ending, or with leftover input after it.
 - Text resembling a prompt in the middle of a startup line must not count as the prompt.
 - If startup interruption is disabled on the box, HiBurn must fail clearly, not try to bypass it.
@@ -127,7 +128,7 @@ console, then power cycle and confirm that Android still starts.
 - **FR-007**: `printenv` MUST work on this box without selecting a device.
 - **FR-008**: The network check, memory upload and memory download MUST work on this box.
 - **FR-009**: With Hi3798MV100 selected, HiBurn MUST refuse memory writes that fall outside the box's
-  memory or overlap the running bootloader, before sending any data.
+  memory, overlap the running bootloader or start at a misaligned address, before sending any data.
 - **FR-010**: If HiBurn sees a Hi3798MV100 startup log while camera defaults are in effect, it MUST
   refuse `upload` and `boot` and tell the user how to select the right device.
 - **FR-011**: `boot` MUST support user-supplied kernel and root filesystem images on this box, without
@@ -139,6 +140,10 @@ console, then power cycle and confirm that Android still starts.
   time limit.
 - **FR-015**: The help text and README MUST cover the supported box, the new options and their
   defaults, and which actions apply to it.
+- **FR-016**: A transfer MUST be reported as failed, with a failure status, unless the whole file is
+  confirmed to have arrived. An incomplete download MUST NOT be saved, and `boot` MUST stop.
+- **FR-017**: No bootloader command may be waited for indefinitely: ordinary commands end after 60
+  seconds, and transfers after 60 seconds without progress.
 
 ### Key Entities
 

@@ -153,6 +153,21 @@ expected reason before implementing. Keep the failing output for the pull reques
 
 ---
 
+## Phase 8: Findings of the consistency analysis
+
+**Purpose**: Constitution Principles I and II, and the stuck `ping` seen on the box
+
+- [X] T052 [P] Test in `tests/test_devices.py` that misaligned writes are refused for `hi3798mv100`, and that the address used by the box's own `bootcmd` is accepted (FR-009)
+- [X] T053 [P] Test in `tests/test_transfer.py` that unconfirmed, short and refused transfers fail, that `boot` stops, and that an incomplete download isn't saved (FR-016)
+- [X] T054 Test in `tests/test_transfer.py` that silent and endlessly retrying commands are stopped, and that a slow transfer with progress isn't (FR-017)
+- [X] T055 Enforce `data-model.md` `Device profile.write_alignment` in `hiburn/devices.py`
+- [X] T056 Check the size of each transfer in `hiburn/utils.py`, reading downloads only after the server has stopped
+- [X] T057 Add time limits to `read_response` in `hiburn/u_boot_client.py`
+- [X] T058 Record the unchecked camera writes in Complexity Tracking in `specs/002-hi3798mv100-support/plan.md`
+- [ ] T059 HARDWARE: Repeat step H3 of `specs/002-hi3798mv100-support/quickstart.md`, because the transfer code changed after it passed. Counts towards T040
+
+---
+
 ## Dependencies & Execution Order
 
 ```text

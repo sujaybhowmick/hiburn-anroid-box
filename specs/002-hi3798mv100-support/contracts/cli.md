@@ -36,6 +36,11 @@ Message on stderr, no traceback, exit status 1. Invalid options keep argparse's 
 | Box detected with `--device camera`, for `upload` or `boot` | `--device hi3798mv100` |
 | Write outside the window, or overlapping ranges | the range and the allowed window |
 | `download_sf` on `hi3798mv100` | that the box has eMMC, not SPI flash |
+| Write to an address that isn't a multiple of 64 (`hi3798mv100`) | the address and the required multiple |
+| Upload not confirmed, or a different size confirmed | file, its size, what the device received |
+| Download of a wrong size | received and expected sizes; the destination file isn't written |
+| `TFTP error` from the bootloader | the error itself; reported at once |
+| No reply in 60 seconds, or no transfer progress for 60 seconds | the command and the last lines received. Ctrl-C is sent to the device |
 | Bootloader replies `Unknown command` | the command's name |
 
 The box cannot be detected with `--no-fetch`, because there is no startup log. The help text must say
