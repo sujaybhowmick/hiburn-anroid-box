@@ -149,7 +149,7 @@ expected reason before implementing. Keep the failing output for the pull reques
 - [X] T048 [P] Update `README.md`: the supported box, `--device`, `--prompt`, `--console-timeout`, the actions-by-device table, a refreshed `--help` listing, and the `dialout` group as the way to avoid `sudo` for serial-only actions
 - [X] T049 Run `make test` and `make check-dist`, and confirm that `tests/fakes.py` and the fixture are in the sdist
 - [X] T050 HARDWARE: Run step H6 of `specs/002-hi3798mv100-support/quickstart.md` and confirm that Android still starts (SC-004)
-- [ ] T051 Prepare the pull request text: the device-safety statement (Principle I), failing-test evidence (Principle IV) and the hardware results from `specs/002-hi3798mv100-support/research.md`
+- [X] T051 Prepare the pull request text: the device-safety statement (Principle I), failing-test evidence (Principle IV) and the hardware results from `specs/002-hi3798mv100-support/research.md`
 
 ---
 
